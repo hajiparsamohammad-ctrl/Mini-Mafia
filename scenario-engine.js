@@ -14,7 +14,7 @@
       { id: "saul", name: "ساول گودمن", team: "mafia", abilities: ["recruit_simple_town"], uses: { recruit_simple_town: 1 }, order: 10, description: "پس از خروج یکی از اعضای مافیا، یک‌بار می‌تواند شهروند ساده را به تیم مافیا ملحق کند؛ این انتخاب جایگزین اقدام تیمی همان شب است." },
       { id: "matador", name: "ماتادور", team: "mafia", abilities: ["block"], uses: {}, order: 10, description: "توانایی شبانهٔ یک بازیکن را برای همان شب مسدود می‌کند؛ هدف در دو شب متوالی تکرار نمی‌شود." },
       { id: "doctor_watson", name: "دکتر واتسون", team: "town", abilities: ["protect"], uses: { self_protect: 1 }, order: 20, description: "از یک بازیکن در برابر نتیجهٔ عادی شب محافظت می‌کند؛ نجات خودش محدود است." },
-      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["town_elimination"], uses: { professional_strike: 2 }, order: 30, description: "شهروندی با دو استفاده از اقدام ویژه؛ انتخاب هدف مافیایی به حذف آن هدف می‌انجامد، هدف غیرمافیا باعث خروج لئون می‌شود و زره پدرخوانده اثر نخستین اقدام را خنثی می‌کند." },
+      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["moderator_managed"], uses: {}, order: 30, description: "نقش ویژهٔ شهروندان؛ اقدام اختصاصی این نقش در این نسخه به‌صورت دستی توسط گرداننده مدیریت می‌شود." },
       { id: "citizen_kane", name: "همشهری کین", team: "town", abilities: ["investigate_mafia"], uses: { investigate_mafia: 1 }, order: 40, description: "یک‌بار می‌تواند وضعیت یک بازیکن را بررسی کند؛ نتیجه و پیامد افشا طبق قوانین سناریو ثبت می‌شود." },
       { id: "constantine", name: "کنستانتین", team: "town", abilities: ["revive"], uses: { revive: 1 }, order: 50, description: "در شرایط مجاز، یک بازیکن حذف‌شده را یک‌بار به بازی بازمی‌گرداند." },
       { id: "nostradamus", name: "نوستراداموس", team: "independent", abilities: ["intro_scan", "choose_alignment"], uses: { intro_scan: 1 }, order: 0, description: "در شب معارفه اطلاعات محدود دریافت می‌کند و سپس مسیر همراهی خود را انتخاب می‌کند؛ وضعیت مستقل/هم‌پیمان باید در موتور بازی جداگانه نگهداری شود." },
@@ -24,7 +24,6 @@
       { order: 0, id: "nostradamus_intro", label: "نوستراداموس", firstNightOnly: true, roleIds: ["nostradamus"] },
       { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["godfather", "saul", "matador"], note: "انتخاب تیمیِ شات، حس ششم یا خرید ساول در هر شب فقط یکی است." },
       { order: 20, id: "doctor_watson", label: "دکتر واتسون", roleIds: ["doctor_watson"] },
-      { order: 30, id: "leon", label: "لئون حرفه‌ای", roleIds: ["leon"] },
       { order: 40, id: "citizen_kane", label: "همشهری کین", roleIds: ["citizen_kane"] },
       { order: 50, id: "constantine", label: "کنستانتین", roleIds: ["constantine"] }
     ],
@@ -70,7 +69,34 @@
     ]
   };
 
+  const classic = {
+    id: "classic",
+    name: "کلاسیک",
+    ruleset: "classic-configurable-mafia-doctor-detective",
+    minPlayers: 5,
+    maxPlayers: 59,
+    recommendedPlayers: 10,
+    factions: ["town", "secret"],
+    roles: [
+      { id: "mafia", name: "مافیا", team: "secret", abilities: ["team_kill"], uses: {}, order: 10, description: "عضو تیم مافیا؛ در انتخاب گروهی هدف شب مشارکت می‌کند." },
+      { id: "doctor", name: "دکتر", team: "town", abilities: ["protect"], uses: {}, order: 20, description: "هر شب می‌تواند از یک بازیکن زنده در برابر حذف شبانه محافظت کند." },
+      { id: "detective", name: "کارآگاه", team: "town", abilities: ["investigate"], uses: {}, order: 30, description: "هر شب می‌تواند وضعیت مافیایی یک بازیکن زنده را بررسی کند؛ نتیجه فقط به گرداننده گزارش می‌شود." },
+      { id: "citizen", name: "شهروند ساده", team: "town", abilities: [], uses: {}, order: 99, description: "توانایی شبانه ندارد و با گفت‌وگو و رأی‌گیری به شهر کمک می‌کند." }
+    ],
+    nightOrder: [
+      { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["mafia"] },
+      { order: 20, id: "doctor", label: "دکتر", roleIds: ["doctor"] },
+      { order: 30, id: "detective", label: "کارآگاه", roleIds: ["detective"] }
+    ],
+    notes: [
+      "این نسخه برای ۵ تا ۵۹ بازیکن طراحی شده است.",
+      "تعداد اعضای مافیا توسط گرداننده تعیین می‌شود و نباید از تعداد شهروندان کمتر باشد.",
+      "یک دکتر و در صورت وجود جایگاه کافی یک کارآگاه در دک قرار می‌گیرند؛ سایر نقش‌های شهروندی ساده هستند."
+    ]
+  };
+
   function getScenario(id) {
+    if (id === "classic") return classic;
     if (id === "godfather") return godfather;
     if (id === "zodiac") return zodiac;
     return null;
@@ -80,10 +106,8 @@
     if (!Number.isInteger(playerCount) || playerCount < 5 || playerCount > 59 ||
         !Number.isInteger(mafiaCount) || mafiaCount < 1 || mafiaCount * 2 >= playerCount) return null;
     const deck = [];
-    const mafia = { id:"mafia", name:"مافیا", team:"secret", abilities:["team_kill"], uses:{}, description:"عضو تیم مافیا؛ در انتخاب گروهی هدف شب مشارکت می‌کند." };
-    const doctor = { id:"doctor", name:"دکتر", team:"town", abilities:["protect"], uses:{}, description:"هر شب می‌تواند از یک بازیکن زنده در برابر حذف شبانه محافظت کند." };
-    const detective = { id:"detective", name:"کارآگاه", team:"town", abilities:["investigate"], uses:{}, description:"هر شب می‌تواند وضعیت مافیایی یک بازیکن زنده را بررسی کند؛ نتیجه فقط به گرداننده گزارش می‌شود." };
-    const citizen = { id:"citizen", name:"شهروند ساده", team:"town", abilities:[], uses:{}, description:"توانایی شبانه ندارد و با گفت‌وگو و رأی‌گیری به شهر کمک می‌کند." };
+    const role = id => classic.roles.find(item => item.id === id);
+    const mafia = role("mafia"), doctor = role("doctor"), detective = role("detective"), citizen = role("citizen");
     for (let i=0;i<mafiaCount;i++) deck.push(mafia);
     const townCount=playerCount-mafiaCount;
     if (townCount>=1) deck.push(doctor);
@@ -247,7 +271,6 @@
     const godfatherPlayer = findRole(next, "godfather");
     const saul = findRole(next, "saul");
     const nostradamus = findRole(next, "nostradamus");
-    const leon = findRole(next, "leon");
     const blockedIds = new Set(next.filter(player=>player.alive&&player.handcuffedUntilRound===round).map(player=>player.id));
     const protectedIds = new Set();
     blockedIds.forEach(id=>events.push({type:"blocked",targetId:id,source:"last_move"}));
@@ -320,26 +343,6 @@
       }
     }
 
-
-    if (leon && leon.alive && actions.leonTargetId != null && !blockedIds.has(leon.id)) {
-      const target = byId(actions.leonTargetId);
-      if (!target || !target.alive || target.id === leon.id) {
-        events.push({ type:"invalid", message:"Leon must choose another living player." });
-      } else if (!consume(leon, "professional_strike", 2)) {
-        events.push({ type:"invalid", message:"Leon has no special actions remaining." });
-      } else if (target.role.team === "mafia") {
-        if (protectedIds.has(target.id)) {
-          events.push({type:"saved",targetId:target.id,source:"leon"});
-        } else if (target.role.id === "godfather" && target.godfatherArmorUsed !== true) {
-          target.godfatherArmorUsed = true;
-          events.push({type:"leon_armor_absorbed",targetId:target.id});
-        } else {
-          eliminate(target, "leon");
-        }
-      } else {
-        eliminate(leon, "leon_misfire");
-      }
-    }
 
     if (kane && kane.alive && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
       const target = byId(actions.kaneTargetId);
@@ -437,9 +440,6 @@
       const leavingUses={...(exiter.abilityUses||{})},targetUses={...(target.abilityUses||{})};
       exiter.role=targetRole;target.role=leavingRole;
       exiter.abilityUses=targetUses;target.abilityUses=leavingUses;
-      const exiterArmorUsed=exiter.godfatherArmorUsed,targetArmorUsed=target.godfatherArmorUsed;
-      if(targetArmorUsed===undefined)delete exiter.godfatherArmorUsed;else exiter.godfatherArmorUsed=targetArmorUsed;
-      if(exiterArmorUsed===undefined)delete target.godfatherArmorUsed;else target.godfatherArmorUsed=exiterArmorUsed;
       target.roleRevealed=false;
       result.events.push({type:"face_changed",playerId:exiter.id,targetId:target.id});
     }else if(card.id==="beautiful_mind"){

@@ -430,12 +430,10 @@ function renderNightActions(){
  const kane=game.players.find(p=>p.alive&&p.role.id==='citizen_kane');
  const constantine=game.players.find(p=>p.alive&&p.role.id==='constantine');
  const nostradamus=game.players.find(p=>p.alive&&p.role.id==='nostradamus');
- const leon=game.players.find(p=>p.alive&&p.role.id==='leon');
  const used=(p,key)=>p&&((p.abilityUses||{})[key]||0)>=(p.role.uses?.[key]||0);
  let html='<div class="night-action-grid">';
  if(nostradamus&&game.round===1)html+='<div class="action-card"><h4>نوستراداموس · شب معارفه</h4><p>سه بازیکن را برای بررسی انتخاب کن.</p>'+[1,2,3].map(i=>nightSelect('nostradamusScan'+i,'انتخاب '+i,alive,false,nostradamus.id)).join('')+'</div>';
  if(matador)html+='<div class="action-card"><h4>ماتادور</h4>'+nightSelect('matadorTargetId','هدف مسدودسازی',alive,false,matador.id)+'<p class="fineprint">هدف شب قبل: '+(game.previousMatadorTargetId?(game.players.find(p=>p.id===game.previousMatadorTargetId)?.name||'—'):'—')+'</p></div>';
- if(leon&&!used(leon,'professional_strike'))html+='<div class="action-card"><h4>لئون حرفه‌ای</h4>'+nightSelect('leonTargetId','هدف اقدام ویژه',alive,false,leon.id)+'<p class="fineprint">دو استفاده در کل بازی؛ هدف غیرمافیا باعث خروج لئون می‌شود. زره پدرخوانده اثر نخستین اقدام را خنثی می‌کند.</p><p class="fineprint">استفاده باقی‌مانده: '+(leon.role.uses.professional_strike-(leon.abilityUses?.professional_strike||0))+'</p></div>';
  if(godfather||saul) {
   const modes=['<option value="eliminate">شات عادی</option>'];
   if(godfather&&!used(godfather,'sixth_sense'))modes.push('<option value="sixth_sense">حس ششم پدرخوانده</option>');
@@ -487,7 +485,6 @@ function resolveNightActions(){
   doctorTargetId:value('doctorTargetId'),
   kaneTargetId:value('kaneTargetId'),
   constantineTargetId:value('constantineTargetId'),
-  leonTargetId:value('leonTargetId'),
   nostradamusScanIds:scan.length?scan:null,
   mafiaChoice:mode?{mode,targetId:value('mafiaTargetId'),guessedRoleId:value('guessedRoleId')}:null
  };
@@ -505,10 +502,7 @@ function resolveNightActions(){
  if(result.reports.kane?.publicReveal){const target=game.players.find(p=>p.id===result.reports.kane.targetId);if(target)target.roleRevealed=true;}
  const namesById=id=>game.players.find(p=>p.id===id)?.name||id;
  result.events.forEach(ev=>{
-  if(ev.type==='eliminated'&&ev.source==='leon_misfire')log(lang==='fa'?'لئون حرفه‌ای به‌دلیل انتخاب اشتباه از بازی خارج شد.':'Leon was eliminated after an incorrect special action.');
-  else if(ev.type==='eliminated'&&ev.source==='leon')log(namesById(ev.targetId)+' '+(lang==='fa'?'با اقدام ویژهٔ لئون از بازی خارج شد.':'was eliminated by Leon’s special action.'));
-  else if(ev.type==='eliminated')log(namesById(ev.targetId)+' '+(lang==='fa'?'در شب حذف شد':'was eliminated at night'));
-  else if(ev.type==='leon_armor_absorbed')log(lang==='fa'?'زره پدرخوانده اثر نخستین اقدام ویژهٔ لئون را خنثی کرد.':'The Godfather’s armor absorbed Leon’s first special action.');
+  if(ev.type==='eliminated')log(namesById(ev.targetId)+' '+(lang==='fa'?'در شب حذف شد':'was eliminated at night'));
   else if(ev.type==='saved')log(namesById(ev.targetId)+' '+(lang==='fa'?'از حذف نجات یافت':'was saved'));
   else if(ev.type==='blocked')log(namesById(ev.targetId)+' '+(lang==='fa'?'مسدود شد':'was blocked'));
   else if(ev.type==='recruited')log(namesById(ev.targetId)+' '+(lang==='fa'?'به مافیا پیوست':'joined the Mafia'));
