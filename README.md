@@ -22,7 +22,8 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - The current victory check treats all hidden-team roles as one team; three-sided Zodiac victory/alliance rules are not implemented.
 - No automatic game restoration after closing/reloading has been verified.
 - Speech quality and availability depend on the browser and installed device voices.
-- This update has not yet been run through a real browser/device playthrough. Do not treat it as release-ready.
+- GitHub Actions currently passes JavaScript syntax validation, PWA manifest parsing, and required-file checks.
+- A real browser/device playthrough, voice availability check, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
 
