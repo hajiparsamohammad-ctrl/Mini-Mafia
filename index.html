@@ -636,7 +636,7 @@ const I18N_EN_FA = [
   ['Trust no one. The truth is <b>hidden</b>.','به هیچ‌کس اعتماد نکن. حقیقت <b>پنهان</b> است.'],
   ['▶ Start Game','▶ شروع بازی'],
   ['📖 How to Play','📖 راهنمای بازی'],
-  ['📡 Offline · No internet needed &nbsp;·&nbsp; 👥 4–20 players','📡 آفلاین · بدون نیاز به اینترنت &nbsp;·&nbsp; 👥 ۴ تا ۲۰ بازیکن'],
+  ['📡 Offline · No internet needed &nbsp;·&nbsp; 👥 4–24 players','📡 آفلاین · بدون نیاز به اینترنت &nbsp;·&nbsp; 👥 ۴ تا ۲۰ بازیکن'],
   ['📖 How to Play','📖 راهنمای بازی'],
   ['<b>Night:</b> everyone closes their eyes. Mafia secretly pick a target. The Doctor secretly picks someone to protect.','<b>شب:</b> همه چشم‌ها را می‌بندند. مافیا مخفیانه یک نفر را انتخاب می‌کند و پزشک از یک نفر محافظت می‌کند.'],
   ['<b>Morning:</b> the narrator reveals only what happened — never who did it.','<b>صبح:</b> راوی فقط اتفاقات را اعلام می‌کند، نه اینکه چه کسی آن‌ها را انجام داده است.'],
@@ -740,9 +740,10 @@ function narrateFa(message){
     'شب شماره 1 آغاز شد. لطفاً سکوت را رعایت کنید و تلفن را طبق نوبت جابه‌جا کنید.':'Night 1 has begun. Please remain quiet and pass the phone in turn.',
     'روز آغاز شد. زمان گفت‌وگو و بررسی نظرات بازیکنان است.':'The day has begun. It is time to discuss and examine the players’ claims.',
     'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.',
-    'رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.':'The vote ended without a final selection. The game continues.'
+    'رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.':'The vote ended without a final selection. The game continues.',
+    'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.'
   };
-  const spokenMessage = appLanguage === 'en' ? (EN[message] || message.replace(/^شب شماره (\\d+) آغاز شد/, 'Night $1 has begun')) : message;
+  const spokenMessage = appLanguage === 'en' ? (EN[message] || message.replace(/^شب شماره (\d+) آغاز شد.*$/, 'Night $1 has begun. Please remain quiet and pass the phone in turn.').replace(/ از ادامه بازی خارج شد.*$/, ' has been eliminated from the game.')) : message;
   let caption = document.getElementById('narratorCaption');
   if (!caption){
     caption = document.createElement('div');
@@ -785,7 +786,7 @@ function showHome(){
     <div style="height:26px"></div>
     <button class="btn btn-purple" onclick="goToSetup()">▶ Start Game</button>
     <button class="btn btn-ghost" style="margin-top:10px;" onclick="showHowToPlay()">📖 How to Play</button>
-    <div class="auto-note" style="margin-top:18px;">📡 Offline · No internet needed &nbsp;·&nbsp; 👥 4–20 players</div>
+    <div class="auto-note" style="margin-top:18px;">📡 Offline · No internet needed &nbsp;·&nbsp; 👥 4–24 players</div>
   `);
 }
 
@@ -817,7 +818,7 @@ function goToSetup(){
 }
 
 function clampSetup(){
-  game.numPlayers = Math.min(20, Math.max(4, game.numPlayers));
+  game.numPlayers = Math.min(24, Math.max(4, game.numPlayers));
   const maxMafia = game.doctorEnabled
     ? Math.max(1, game.numPlayers - 2)
     : Math.max(1, game.numPlayers - 1);
