@@ -38,7 +38,7 @@ test("faction counting distinguishes the independent role", () => {
   assert.deepEqual(engine.countFactions(players), { town: 1, mafia: 1, independent: 1, alive: 3 });
 });
 
-test("winner evaluation respects Nostradamus alignment", () => {
+test("winner evaluation waits for Nostradamus alignment", () => {
   const players = [
     { alive: true, role: { team: "town" } },
     { alive: true, role: { team: "town" } },
@@ -47,4 +47,14 @@ test("winner evaluation respects Nostradamus alignment", () => {
   ];
   assert.equal(engine.evaluateGodfatherWinner(players, null), null);
   assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), "mafia");
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
+});
+
+test("town-aligned Nostradamus counts with town for parity", () => {
+  const players = [
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "town");
 });
