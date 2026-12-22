@@ -5,7 +5,7 @@ const fa={
 const en={
  subtitle:"Game master control panel",offline:"Offline",hero:'The table is <em>under your control.</em>',intro:"A focused moderator for a smooth Mafia game, from seating to the final vote.",maxPlayers:"MAX PLAYERS",scenarios:"BASE SCENARIOS",step1:"STEP 1",setupTitle:"Create game table",scenario:"Scenario",count:"Number of players",teamCount:"Hidden-team members",assignment:"Role assignment",random:"Random",manual:"Manual",players:"Players & seating order",rosterHint:"Enter names and use the arrows to change seat order.",reset:"Reset names",start:"Create game & assign roles →",privacy:"Game data stays on this device. Each player's role is revealed privately.",liveGame:"LIVE GAME",undo:"Undo ↶",exit:"End game",alive:"Alive",out:"Out",round:"Round",privateReveal:"PRIVATE ROLE REVEAL",passPhone:"Pass the device to this player only.",showRole:"Reveal my role",hideNext:"Hide & next player",moderatorPanel:"MODERATOR PANEL",speak:"Read announcement",toDay:"End night & start day",nightOutcome:"Recorded night outcome (optional)",confirmOutcome:"Record night outcome",voteTitle:"Record player votes",voteHint:"Choose a vote for each player. Votes can be reviewed.",countVotes:"Count votes",rosterStatus:"Player status",eventLog:"Event log",gameEnded:"The game has ended.",newGame:"New game",night:"Night",day:"Day",discussion:"Discussion",voting:"Voting",noElimination:"No elimination",citizen:"Town",secretTeam:"Hidden team",draw:"Tie. Revote or moderator decision required.",noVotes:"No valid votes were recorded.",winner:"Winner",timerDone:"Time is up.",player:"Player",role:"Role",seat:"Seat",aliveStatus:"Alive",deadStatus:"Out",none:"No vote",voteFor:"Vote for",started:"Game started.",roleAssigned:"Roles assigned.",invalid:"Player or role counts are invalid.",confirmExit:"End the current game?",nightStart:"Night has fallen. The moderator should resolve role actions using the selected scenario.",dayStart:"Day has begun. Start the discussion.",voteStart:"Voting has started.",voteWinner:"Most votes for",eliminated:"was eliminated.",noWinner:"No winner has been determined yet."
 };
-let lang="fa",names=Array.from({length:11},(_,i)=>"بازیکن "+(i+1)),game=null,undoStack=[],timer=null,seconds=300;
+let lang="fa",names=Array.from({length:11},(_,i)=>"بازیکن "+(i+1)),game=null,undoStack=[],timer=null,seconds=300,manualRoles=[];
 const dict=()=>lang==="fa"?fa:en;
 function tr(key){return dict()[key]||key}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -18,14 +18,28 @@ function rolePool(scenario,n,teamCount){
  for(let i=teamCount;i<n;i++)roles.push({name:town[(i-teamCount)%town.length],team:"town",desc:"عضو تیم شهروندان؛ با گفت‌وگو و رأی‌گیری به کشف تیم مخفی کمک کن."});
  return roles;
 }
-function renderRoster(){const count=Math.max(4,Math.min(35,Number($("playerCount").value)||11));$("playerCounter").textContent=names.length+" / ۳۵";const root=$("roster");root.innerHTML="";names.forEach((name,i)=>{const row=document.createElement("div");row.className="player-row";row.innerHTML='<input class="player-input" maxlength="24" data-name="'+i+'" placeholder="'+esc(tr("player")+" "+(i+1))+'" value="'+esc(name)+'"><div class="seat-controls"><button type="button" data-up="'+i+'" aria-label="up">↑</button><button type="button" data-down="'+i+'" aria-label="down">↓</button></div>';root.append(row)});$("teamCount").max=Math.max(1,count-1);if(Number($("teamCount").value)>=count)$("teamCount").value=Math.max(1,Math.floor(count/4))}
+function renderRoster(){
+ const count=Math.max(4,Math.min(35,Number($("playerCount").value)||11));
+ $("playerCounter").textContent=names.length+" / ۳۵";
+ const root=$("roster");root.innerHTML="";
+ const pool=rolePool($("scenario").value,count,Number($("teamCount").value)||Math.max(1,Math.floor(count/4)));
+ names.forEach((name,i)=>{
+  const row=document.createElement("div");row.className="player-row";
+  const roleSelect=$("assignment").value==="manual"?
+   '<select class="manual-role" data-role="'+i+'">'+pool.map((r,j)=>'<option value="'+j+'" '+((manualRoles[i]??i)===j?'selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select>':"";
+  row.innerHTML='<input class="player-input" maxlength="24" data-name="'+i+'" placeholder="'+esc(tr("player")+" "+(i+1))+'" value="'+esc(name)+'">'+roleSelect+'<div class="seat-controls"><button type="button" data-up="'+i+'" aria-label="up">↑</button><button type="button" data-down="'+i+'" aria-label="down">↓</button></div>';
+  root.append(row);
+ });
+ $("teamCount").max=Math.max(1,count-1);
+ if(Number($("teamCount").value)>=count)$("teamCount").value=Math.max(1,Math.floor(count/4));
+}
 function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function snapshot(){if(game)undoStack.push(JSON.stringify(game));if(undoStack.length>40)undoStack.shift()}
 function log(message){game.log.unshift({round:game.round,phase:game.phase,message});game.log=game.log.slice(0,80)}
 function save(){try{localStorage.setItem("mini_mafia_game_v2",JSON.stringify(game));localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}
 function startGame(){
  const n=names.length,team=Number($("teamCount").value),scenario=$("scenario").value;if(n<4||n>35||names.some(x=>!x.trim())||team<1||team>=n){toast(tr("invalid"));return}
- const deck=rolePool(scenario,n,team);const assigned=$("assignment").value==="random"?shuffle(deck):deck;
+ const deck=rolePool(scenario,n,team);let assigned;if($("assignment").value==="random")assigned=shuffle(deck);else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
  game={scenario,players:names.map((name,i)=>({name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null};
  undoStack=[];log(tr("started"));log(tr("roleAssigned"));save();$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=$("scenario").selectedOptions[0].text;showReveal();renderGame();
 }
@@ -60,6 +74,8 @@ function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null
 $("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLanguage();if(game)renderBoard()});
 $("playerCount").addEventListener("change",()=>{const n=Math.max(4,Math.min(35,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined)names[Number(e.target.dataset.name)]=e.target.value});
+$("roster").addEventListener("change",e=>{if(e.target.dataset.role!==undefined)manualRoles[Number(e.target.dataset.role)]=Number(e.target.value)});
+["assignment","scenario","teamCount"].forEach(id=>$(id).addEventListener("change",()=>{manualRoles=[];renderRoster()}));
 $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.target.dataset.down;if(up!==undefined&&Number(up)>0){const i=Number(up);[names[i-1],names[i]]=[names[i],names[i-1]];renderRoster()}if(down!==undefined&&Number(down)<names.length-1){const i=Number(down);[names[i+1],names[i]]=[names[i],names[i+1]];renderRoster()}});
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
