@@ -14,7 +14,7 @@
       { id: "saul", name: "ساول گودمن", team: "mafia", abilities: ["recruit_simple_town"], uses: { recruit_simple_town: 1 }, order: 10, description: "پس از خروج یکی از اعضای مافیا، یک‌بار می‌تواند شهروند ساده را به تیم مافیا ملحق کند؛ این انتخاب جایگزین اقدام تیمی همان شب است." },
       { id: "matador", name: "ماتادور", team: "mafia", abilities: ["block"], uses: {}, order: 10, description: "توانایی شبانهٔ یک بازیکن را برای همان شب مسدود می‌کند؛ هدف در دو شب متوالی تکرار نمی‌شود." },
       { id: "doctor_watson", name: "دکتر واتسون", team: "town", abilities: ["protect"], uses: { self_protect: 1 }, order: 20, description: "از یک بازیکن در برابر نتیجهٔ عادی شب محافظت می‌کند؛ نجات خودش محدود است." },
-      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["day_challenge"], uses: { day_challenge: 1, vest: 1 }, order: 30, description: "نقش ویژهٔ شهر با اقدام محدود و یک محافظت؛ تعامل دقیق آن باید طبق گزینه‌های نسخهٔ انتخابی اجرا شود." },
+      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["moderator_managed"], uses: {}, order: 30, description: "نقش ویژهٔ شهروندان؛ اقدام اختصاصی این نقش در این نسخه به‌صورت دستی توسط گرداننده مدیریت می‌شود." },
       { id: "citizen_kane", name: "همشهری کین", team: "town", abilities: ["investigate_mafia"], uses: { investigate_mafia: 1 }, order: 40, description: "یک‌بار می‌تواند وضعیت یک بازیکن را بررسی کند؛ نتیجه و پیامد افشا طبق قوانین سناریو ثبت می‌شود." },
       { id: "constantine", name: "کنستانتین", team: "town", abilities: ["revive"], uses: { revive: 1 }, order: 50, description: "در شرایط مجاز، یک بازیکن حذف‌شده را یک‌بار به بازی بازمی‌گرداند." },
       { id: "nostradamus", name: "نوستراداموس", team: "independent", abilities: ["intro_scan", "choose_alignment"], uses: { intro_scan: 1 }, order: 0, description: "در شب معارفه اطلاعات محدود دریافت می‌کند و سپس مسیر همراهی خود را انتخاب می‌کند؛ وضعیت مستقل/هم‌پیمان باید در موتور بازی جداگانه نگهداری شود." },
@@ -24,7 +24,6 @@
       { order: 0, id: "nostradamus_intro", label: "نوستراداموس", firstNightOnly: true, roleIds: ["nostradamus"] },
       { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["godfather", "saul", "matador"], note: "انتخاب تیمیِ شات، حس ششم یا خرید ساول در هر شب فقط یکی است." },
       { order: 20, id: "doctor_watson", label: "دکتر واتسون", roleIds: ["doctor_watson"] },
-      { order: 30, id: "leon", label: "لئون حرفه‌ای", roleIds: ["leon"] },
       { order: 40, id: "citizen_kane", label: "همشهری کین", roleIds: ["citizen_kane"] },
       { order: 50, id: "constantine", label: "کنستانتین", roleIds: ["constantine"] }
     ],
@@ -110,7 +109,6 @@
     const constantine = findRole(next, "constantine");
     const godfatherPlayer = findRole(next, "godfather");
     const saul = findRole(next, "saul");
-    const leon = findRole(next, "leon");
     const nostradamus = findRole(next, "nostradamus");
     const blockedIds = new Set();
     const protectedIds = new Set();
@@ -153,8 +151,7 @@
     if (choice && choice.mode === "eliminate" && choice.targetId != null) {
       const target = byId(choice.targetId);
       if (target && target.alive && target.role.team !== "mafia") {
-        const leonVest = target.role.id === "leon" && consume(target, "vest", 1);
-        if (protectedIds.has(target.id) || leonVest || target.role.id === "nostradamus") {
+        if (protectedIds.has(target.id) || target.role.id === "nostradamus") {
           events.push({ type: "saved", targetId: target.id });
         } else {
           eliminate(target, "mafia");
@@ -183,25 +180,11 @@
       }
     }
 
-    if (leon && actions.leonTargetId != null && !blockedIds.has(leon.id) && consume(leon, "night_challenge", 2)) {
-      const target = byId(actions.leonTargetId);
-      if (target && target.alive && target.id !== leon.id) {
-        if (target.role.id === "nostradamus") {
-          events.push({ type: "special_no_effect", targetId: target.id });
-        } else if (target.role.team === "mafia") {
-          const godfatherVest = target.role.id === "godfather" && consume(target, "night_armor", 1);
-          if (godfatherVest || protectedIds.has(target.id)) events.push({ type: "saved", targetId: target.id });
-          else eliminate(target, "leon");
-        } else {
-          eliminate(leon, "leon_mistake");
-        }
-      }
-    }
 
     if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
       const target = byId(actions.kaneTargetId);
       if (target && target.alive && consume(kane, "investigate_mafia", 1)) {
-        const isMafia = target.role.team === "mafia" && target.role.id !== "godfather";
+        const isMafia = target.role.team === "mafia";
         reports.kane = { targetId: target.id, result: isMafia, publicReveal: isMafia };
       }
     }
@@ -221,13 +204,14 @@
 
     if (round === 1 && actions.nostradamusScanIds) {
       const ids = [...new Set(actions.nostradamusScanIds)];
-      if (nostradamus && ids.length === 3 && ids.every(id => {
+      if (nostradamus && !blockedIds.has(nostradamus.id) && ids.length === 3 && ids.every(id => {
         const target = byId(id);
         return target && target.alive && target.id !== nostradamus.id;
       }) && consume(nostradamus, "intro_scan", 1)) {
         reports.nostradamus = {
           selectedIds: ids,
-          mafiaCount: ids.filter(id => byId(id).role.team === "mafia" && byId(id).role.id !== "godfather").length
+          mafiaCount: ids.filter(id => byId(id).role.team === "mafia" && byId(id).role.id !== "godfather").length,
+          forcedAlignment: ids.filter(id => byId(id).role.team === "mafia" && byId(id).role.id !== "godfather").length >= 2 ? "mafia" : null
         };
       }
     }
