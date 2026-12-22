@@ -277,3 +277,9 @@ body:before{
  .panel{border-radius:14px}
  .game-stats div{border-radius:10px}
 }
+
+.resume-card{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:12px 0 22px;border-color:#63e8dc55;background:linear-gradient(120deg,#10262b,#0b121a)}
+.resume-card h2{margin:0;font-size:19px;color:var(--gold-soft)}
+.resume-card .eyebrow{margin-bottom:5px}
+.resume-actions{display:flex;gap:9px;flex-shrink:0}
+@media(max-width:700px){.resume-card{align-items:stretch;flex-direction:column}.resume-actions{flex-direction:column}.resume-actions button{width:100%}}
