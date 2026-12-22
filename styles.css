@@ -330,3 +330,7 @@ body:before{
 .speaker-duration select{min-width:112px;padding:9px 11px;border:1px solid #31535a;border-radius:10px;background:#080e14;color:#e7ffff}
 @media(max-width:600px){.speaker-duration{justify-content:space-between}.speaker-duration select{flex:1}}
 
+
+.private-investigation-result{margin-top:12px;padding:14px;border:1px solid #526b86;border-radius:12px;background:#111e2c;color:#e5edf7}
+.private-investigation-result .fineprint{margin:8px 0 0;color:#a8bed1}
+

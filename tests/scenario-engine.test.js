@@ -557,3 +557,55 @@ test("speaker duration is constrained to supported timer presets", () => {
   assert.equal(engine.validateGameState(state).ok,true);
 });
 
+
+test("Classic deck assigns one Doctor and one Detective without repeating special town roles", () => {
+  const deck=engine.buildClassicDeck(11,3);
+  assert.equal(deck.length,11);
+  assert.equal(deck.filter(role=>role.team==="secret").length,3);
+  assert.equal(deck.filter(role=>role.id==="doctor").length,1);
+  assert.equal(deck.filter(role=>role.id==="detective").length,1);
+  assert.equal(deck.filter(role=>role.id==="citizen").length,6);
+  assert.equal(engine.buildClassicDeck(11,0),null);
+  assert.equal(engine.buildClassicDeck(5,4).filter(role=>role.id==="doctor").length,1);
+});
+
+test("Classic night applies Doctor protection before Mafia elimination and returns Detective intel", () => {
+  const players=[
+    {id:"m1",name:"M1",alive:true,role:{id:"mafia",team:"secret"},abilityUses:{}},
+    {id:"m2",name:"M2",alive:true,role:{id:"mafia",team:"secret"},abilityUses:{}},
+    {id:"d",name:"Doctor",alive:true,role:{id:"doctor",team:"town"},abilityUses:{}},
+    {id:"i",name:"Detective",alive:true,role:{id:"detective",team:"town"},abilityUses:{}},
+    {id:"c",name:"Citizen",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveClassicNight(players,{mafiaTargetId:"c",doctorTargetId:"c",detectiveTargetId:"m2"},{round:1});
+  assert.equal(result.ok,true);
+  assert.equal(result.players.find(p=>p.id==="c").alive,true);
+  assert.equal(result.events.some(event=>event.type==="saved"&&event.targetId==="c"),true);
+  assert.deepEqual(result.reports.detective,{targetId:"m2",isMafia:true});
+  assert.equal(players.find(p=>p.id==="c").alive,true);
+});
+
+test("Classic Handcuff disables a protected or investigative role for its marked night", () => {
+  const players=[
+    {id:"m",name:"M",alive:true,role:{id:"mafia",team:"secret"},abilityUses:{}},
+    {id:"d",name:"D",alive:true,role:{id:"doctor",team:"town"},abilityUses:{},handcuffedUntilRound:2},
+    {id:"i",name:"I",alive:true,role:{id:"detective",team:"town"},abilityUses:{}},
+    {id:"c",name:"C",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"x",name:"X",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveClassicNight(players,{mafiaTargetId:"c",doctorTargetId:"c",detectiveTargetId:"m"},{round:2});
+  assert.equal(result.players.find(p=>p.id==="c").alive,false);
+  assert.equal(result.reports.detective.isMafia,true);
+  assert.equal(result.events.some(event=>event.type==="blocked"&&event.targetId==="d"),true);
+  assert.equal(result.players.find(p=>p.id==="d").handcuffedUntilRound,undefined);
+});
+
+test("Classic night cannot transition to discussion until actions are confirmed", () => {
+  const players=Array.from({length:5},(_,i)=>({
+    id:"p"+i,name:"P"+i,seat:i+1,alive:true,role:{team:i===0?"secret":"town"}
+  }));
+  const state={scenario:"classic",phase:"night",round:1,log:[],players,nightResolved:false};
+  assert.equal(engine.transitionPhase(state,"discussion").ok,false);
+  assert.equal(engine.transitionPhase({...state,nightResolved:true},"discussion").ok,true);
+});
+
