@@ -168,8 +168,10 @@
     const godfatherPlayer = findRole(next, "godfather");
     const saul = findRole(next, "saul");
     const nostradamus = findRole(next, "nostradamus");
-    const blockedIds = new Set();
+    const blockedIds = new Set(next.filter(player=>player.alive&&player.handcuffedUntilRound===round).map(player=>player.id));
     const protectedIds = new Set();
+    blockedIds.forEach(id=>events.push({type:"blocked",targetId:id,source:"last_move"}));
+    next.forEach(player=>{if(Number.isInteger(player.handcuffedUntilRound)&&player.handcuffedUntilRound<=round)delete player.handcuffedUntilRound;});
     let nextMatadorTargetId = options.previousMatadorTargetId ?? null;
     const eliminate = (target, source, slashed = false) => {
       target.alive = false;
@@ -180,7 +182,7 @@
       events.push({ type: "eliminated", targetId: target.id, source });
     };
 
-    if (matador && actions.matadorTargetId != null) {
+    if (matador && !blockedIds.has(matador.id) && actions.matadorTargetId != null) {
       if (actions.matadorTargetId === options.previousMatadorTargetId) {
         events.push({ type: "invalid", message: "Matador cannot repeat the previous target." });
       } else {
@@ -206,7 +208,7 @@
     }
 
     const choice = actions.mafiaChoice || null;
-    if (choice && choice.mode === "eliminate" && choice.targetId != null) {
+    if (choice && choice.mode === "eliminate" && choice.targetId != null && (!godfatherPlayer || !blockedIds.has(godfatherPlayer.id))) {
       const target = byId(choice.targetId);
       if (target && target.alive && target.role.team !== "mafia") {
         if (protectedIds.has(target.id) || target.role.id === "nostradamus") {
@@ -290,13 +292,75 @@
   }
 
 
+
+  const LAST_MOVE_CARDS = Object.freeze([
+    Object.freeze({ id:"identity_disclosure", fa:"افشای هویت", en:"Identity Reveal", faDescription:"نقش بازیکن خارج‌شده برای همه اعلام می‌شود.", enDescription:"Publicly reveal the eliminated player's role.", action:"none" }),
+    Object.freeze({ id:"silence_sheep", fa:"سکوت بره‌ها", en:"Silence of the Lambs", faDescription:"دو بازیکن زنده برای روز بعد در وضعیت سکوت قرار می‌گیرند؛ اجرای آن با گرداننده است.", enDescription:"Two living players are marked as silenced for the next day; the moderator enforces this.", action:"two_targets" }),
+    Object.freeze({ id:"handcuff", fa:"دستبند", en:"Handcuff", faDescription:"توانایی شبانهٔ یک بازیکن برای شب بعد مسدود می‌شود.", enDescription:"Block one living player's night ability for the next night.", action:"one_target" }),
+    Object.freeze({ id:"face_change", fa:"تغییر چهره", en:"Face Change", faDescription:"نقش و وضعیت توانایی‌های بازیکن خارج‌شده با یک بازیکن زنده جابه‌جا می‌شود.", enDescription:"Swap the eliminated player's role and ability state with one living player.", action:"one_target" }),
+    Object.freeze({ id:"beautiful_mind", fa:"ذهن زیبا", en:"Beautiful Mind", faDescription:"نقش دقیق یک بازیکن زنده را حدس بزن؛ با حدس درست، بازیکن خارج‌شده بازمی‌گردد.", enDescription:"Guess a living player's exact role; a correct guess returns the eliminated player.", action:"guess_role" })
+  ]);
+  function drawLastMoveCard(deck,index) {
+    if(!Array.isArray(deck)||!deck.length) return {ok:false,error:"No last-move cards remain."};
+    if(!Number.isInteger(index)||index<0||index>=deck.length) return {ok:false,error:"Card index is invalid."};
+    const cardId=deck[index];
+    if(!LAST_MOVE_CARDS.some(card=>card.id===cardId)) return {ok:false,error:"Unknown last-move card."};
+    return {ok:true,cardId,remaining:deck.filter((_,position)=>position!==index)};
+  }
+  function resolveLastMove(players,action,options={}) {
+    if(!Array.isArray(players)||!action||typeof action!=="object") return {ok:false,error:"Invalid last-move action."};
+    const next=clonePlayers(players);
+    const exiter=next.find(player=>player.id===action.playerId);
+    if(!exiter||exiter.alive) return {ok:false,error:"The selected player is not awaiting a last-move effect."};
+    const card=LAST_MOVE_CARDS.find(item=>item.id===action.cardId);
+    if(!card) return {ok:false,error:"Unknown last-move card."};
+    const aliveTarget=id=>next.find(player=>player.id===id&&player.alive&&player.id!==exiter.id)||null;
+    const nextRound=Number.isInteger(options.nextRound)?options.nextRound:1;
+    const result={ok:true,players:next,cardId:card.id,success:true,rescued:false,events:[]};
+    if(card.id==="identity_disclosure"){
+      exiter.roleRevealed=true;
+      result.events.push({type:"identity_revealed",playerId:exiter.id});
+    }else if(card.id==="silence_sheep"){
+      const ids=Array.isArray(action.targetIds)?[...new Set(action.targetIds)]:[];
+      if(ids.length!==2||ids.some(id=>!aliveTarget(id))) return {ok:false,error:"Choose exactly two different living players."};
+      ids.forEach(id=>{aliveTarget(id).silencedUntilRound=nextRound;});
+      result.events.push({type:"silenced",targetIds:ids,untilRound:nextRound});
+    }else if(card.id==="handcuff"){
+      const target=aliveTarget(action.targetId);
+      if(!target) return {ok:false,error:"Choose one living player."};
+      target.handcuffedUntilRound=nextRound;
+      result.events.push({type:"handcuffed",targetId:target.id,untilRound:nextRound});
+    }else if(card.id==="face_change"){
+      const target=aliveTarget(action.targetId);
+      if(!target) return {ok:false,error:"Choose one living player."};
+      const leavingRole={...exiter.role},targetRole={...target.role};
+      const leavingUses={...(exiter.abilityUses||{})},targetUses={...(target.abilityUses||{})};
+      exiter.role=targetRole;target.role=leavingRole;
+      exiter.abilityUses=targetUses;target.abilityUses=leavingUses;
+      target.roleRevealed=false;
+      result.events.push({type:"face_changed",playerId:exiter.id,targetId:target.id});
+    }else if(card.id==="beautiful_mind"){
+      const target=aliveTarget(action.targetId);
+      if(!target||typeof action.guessedRoleId!=="string"||!action.guessedRoleId) return {ok:false,error:"Choose a living player and a role guess."};
+      result.success=target.role.id===action.guessedRoleId;
+      if(result.success){
+        exiter.alive=true;
+        delete exiter.eliminatedRound;delete exiter.eliminationPhase;delete exiter.eliminationSource;delete exiter.slashed;
+        exiter.roleRevealed=false;result.rescued=true;
+        result.events.push({type:"returned",playerId:exiter.id,targetId:target.id});
+      }else result.events.push({type:"guess_missed",playerId:exiter.id,targetId:target.id});
+    }
+    return result;
+  }
+
   const PHASE_TRANSITIONS = Object.freeze({
     reveal: Object.freeze(["night"]),
     night: Object.freeze(["discussion"]),
     discussion: Object.freeze(["nomination"]),
     nomination: Object.freeze(["defense"]),
     defense: Object.freeze(["voting"]),
-    voting: Object.freeze(["night"]),
+    voting: Object.freeze(["last_move", "night"]),
+    last_move: Object.freeze(["night"]),
     setup: Object.freeze(["reveal"]),
     finished: Object.freeze([])
   });
@@ -333,6 +397,12 @@
     if (state.voteRecords !== undefined && (!state.voteRecords || typeof state.voteRecords !== "object" || Array.isArray(state.voteRecords))) {
       return { ok: false, error: "Vote records are invalid." };
     }
+    if (state.phase === "last_move") {
+      const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
+      if(!pending||pending.alive||!Array.isArray(state.lastMoveDeckRemaining)||
+        state.lastMoveDeckRemaining.some(id=>!LAST_MOVE_CARDS.some(card=>card.id===id))) return {ok:false,error:"Pending last-move state is invalid."};
+    }
+    if(state.lastMoveCardId!==null&&state.lastMoveCardId!==undefined&&!LAST_MOVE_CARDS.some(card=>card.id===state.lastMoveCardId)) return {ok:false,error:"Last-move card is unknown."};
     return { ok: true };
   }
 
@@ -357,6 +427,11 @@
     if (state.phase === "voting" && targetPhase === "night" && state.dayResultResolved !== true) {
       return { ok: false, error: "Resolve the vote or record no elimination before ending the day." };
     }
+    if(state.phase==="voting"&&targetPhase==="last_move"){
+      const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
+      if(state.scenario!=="godfather"||state.dayResultResolved!==true||!pending||pending.alive) return {ok:false,error:"A voted-out player must be pending before a last-move card can begin."};
+    }
+    if(state.phase==="last_move"&&targetPhase==="night"&&state.lastMoveResolved!==true) return {ok:false,error:"Resolve the last-move card before starting the next night."};
     const next = JSON.parse(JSON.stringify(state));
     next.phase = targetPhase;
     if (state.phase === "night" && targetPhase === "discussion") {
@@ -367,11 +442,15 @@
       next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
       next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
     }
-    if (state.phase === "voting" && targetPhase === "night") {
+    if ((state.phase === "voting" && targetPhase === "night") || (state.phase === "last_move" && targetPhase === "night")) {
       next.round += 1; next.nightResolved = false;
-      next.players.forEach(player => { player.vote = null; });
-      next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
-      next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
+      next.players.forEach(player=>{
+        player.vote=null;
+        if(Number.isInteger(player.silencedUntilRound)&&player.silencedUntilRound<next.round) delete player.silencedUntilRound;
+      });
+      next.dayCandidates=[];next.defenseIndex=0;next.revoteCandidates=null;
+      next.voteRecords={};next.voteRound="initial";next.dayResultResolved=false;
+      next.pendingLastMovePlayerId=null;next.lastMoveCardId=null;next.lastMoveResolved=false;
     }
     return { ok: true, state: next };
   }
@@ -409,6 +488,9 @@
     evaluateGodfatherWinner,
     evaluateZodiacWinner,
     resolveGodfatherNight,
+    LAST_MOVE_CARDS,
+    drawLastMoveCard,
+    resolveLastMove,
     PHASE_TRANSITIONS,
     validateGameState,
     transitionPhase,

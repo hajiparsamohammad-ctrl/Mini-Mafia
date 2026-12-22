@@ -386,3 +386,78 @@ test("day phase machine requires nomination, defense, and a resolved vote", () =
   voting.state.dayResultResolved = true;
   assert.equal(engine.transitionPhase(voting.state, "night").ok, true);
 });
+
+test("last-move deck draws one valid card and removes it from the remaining deck",()=>{
+  const deck=engine.LAST_MOVE_CARDS.map(card=>card.id);
+  const drawn=engine.drawLastMoveCard(deck,2);
+  assert.equal(drawn.ok,true);
+  assert.equal(drawn.cardId,deck[2]);
+  assert.equal(drawn.remaining.length,deck.length-1);
+  assert.equal(drawn.remaining.includes(drawn.cardId),false);
+  assert.equal(engine.drawLastMoveCard([],0).ok,false);
+});
+function lastMovePlayers(){
+ return [
+  {id:"out",name:"Out",alive:false,role:{id:"citizen",name:"Citizen",team:"town"},abilityUses:{},eliminatedRound:1,eliminationPhase:"day"},
+  {id:"a",name:"A",alive:true,role:{id:"doctor_watson",name:"Doctor",team:"town"},abilityUses:{}},
+  {id:"b",name:"B",alive:true,role:{id:"godfather",name:"Godfather",team:"mafia"},abilityUses:{}},
+  {id:"c",name:"C",alive:true,role:{id:"matador",name:"Matador",team:"mafia"},abilityUses:{}}
+ ];
+}
+test("identity disclosure marks the eliminated player's role as revealed",()=>{
+ const result=engine.resolveLastMove(lastMovePlayers(),{playerId:"out",cardId:"identity_disclosure"},{nextRound:2});
+ assert.equal(result.ok,true);
+ assert.equal(result.players.find(player=>player.id==="out").roleRevealed,true);
+});
+test("silence of the lambs marks exactly two living players for the next day",()=>{
+ const result=engine.resolveLastMove(lastMovePlayers(),{playerId:"out",cardId:"silence_sheep",targetIds:["a","b"]},{nextRound:2});
+ assert.equal(result.ok,true);
+ assert.equal(result.players.find(player=>player.id==="a").silencedUntilRound,2);
+ assert.equal(result.players.find(player=>player.id==="b").silencedUntilRound,2);
+ assert.equal(engine.resolveLastMove(lastMovePlayers(),{playerId:"out",cardId:"silence_sheep",targetIds:["a","a"]},{nextRound:2}).ok,false);
+});
+test("handcuff blocks a target's night ability for the named round",()=>{
+ const next=lastMovePlayers();
+ const result=engine.resolveLastMove(next,{playerId:"out",cardId:"handcuff",targetId:"a"},{nextRound:2});
+ assert.equal(result.ok,true);
+ assert.equal(result.players.find(player=>player.id==="a").handcuffedUntilRound,2);
+ const night=engine.resolveGodfatherNight([
+  {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+  {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{},handcuffedUntilRound:2},
+  {id:"x",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+ ],{doctorTargetId:"x",mafiaChoice:{mode:"eliminate",targetId:"x"}},{round:2});
+ assert.equal(night.players.find(player=>player.id==="x").alive,false);
+ assert.equal(night.blockedIds.includes("d"),true);
+});
+test("face change swaps role and ability state while the target remains alive",()=>{
+ const players=lastMovePlayers();
+ players[0].role={id:"citizen",name:"Citizen",team:"town"};
+ players[0].abilityUses={sample:1};
+ const result=engine.resolveLastMove(players,{playerId:"out",cardId:"face_change",targetId:"b"},{nextRound:2});
+ assert.equal(result.ok,true);
+ assert.equal(result.players.find(player=>player.id==="b").role.id,"citizen");
+ assert.deepEqual(result.players.find(player=>player.id==="b").abilityUses,{sample:1});
+ assert.equal(result.players.find(player=>player.id==="out").alive,false);
+});
+test("beautiful mind returns a player only when the exact role guess is correct",()=>{
+ const correct=engine.resolveLastMove(lastMovePlayers(),{playerId:"out",cardId:"beautiful_mind",targetId:"b",guessedRoleId:"godfather"},{nextRound:2});
+ assert.equal(correct.ok,true);
+ assert.equal(correct.rescued,true);
+ assert.equal(correct.players.find(player=>player.id==="out").alive,true);
+ const wrong=engine.resolveLastMove(lastMovePlayers(),{playerId:"out",cardId:"beautiful_mind",targetId:"b",guessedRoleId:"doctor_watson"},{nextRound:2});
+ assert.equal(wrong.ok,true);
+ assert.equal(wrong.rescued,false);
+ assert.equal(wrong.players.find(player=>player.id==="out").alive,false);
+});
+test("last-move phase cannot end before resolution and increments the round once resolved",()=>{
+ const state={
+  scenario:"godfather",phase:"last_move",round:1,log:[],dayResultResolved:true,
+  pendingLastMovePlayerId:"a",lastMoveDeckRemaining:["identity_disclosure"],
+  players:Array.from({length:11},(_,i)=>({id:String.fromCharCode(97+i),name:"P"+i,seat:i+1,alive:i!==0,role:{team:"town"}}))
+ };
+ assert.equal(engine.transitionPhase(state,"night").ok,false);
+ const resolved=engine.transitionPhase({...state,lastMoveResolved:true},"night");
+ assert.equal(resolved.ok,true);
+ assert.equal(resolved.state.round,2);
+ assert.equal(resolved.state.pendingLastMovePlayerId,null);
+});
