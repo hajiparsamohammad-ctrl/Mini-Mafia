@@ -481,7 +481,9 @@ test("entering discussion creates a seat-ordered queue of living players", () =>
   const players = [
     {id:"p3",name:"P3",seat:3,alive:true,role:{team:"town"}},
     {id:"p1",name:"P1",seat:1,alive:true,role:{team:"town"}},
-    {id:"p2",name:"P2",seat:2,alive:false,role:{team:"mafia"}}
+    {id:"p2",name:"P2",seat:2,alive:false,role:{team:"mafia"}},
+    {id:"p4",name:"P4",seat:4,alive:false,role:{team:"town"}},
+    {id:"p5",name:"P5",seat:5,alive:false,role:{team:"town"}}
   ];
   const result = engine.transitionPhase({
     scenario:"classic",phase:"night",round:2,nightResolved:true,log:[],players
@@ -499,7 +501,9 @@ test("speaker advancement skips silenced and eliminated players without mutating
     players:[
       {id:"a",name:"A",seat:1,alive:true,role:{team:"town"},silencedUntilRound:2},
       {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}},
-      {id:"c",name:"C",seat:3,alive:false,role:{team:"mafia"}}
+      {id:"c",name:"C",seat:3,alive:false,role:{team:"mafia"}},
+      {id:"d",name:"D",seat:4,alive:false,role:{team:"town"}},
+      {id:"e",name:"E",seat:5,alive:false,role:{team:"town"}}
     ]
   };
   const first = engine.advanceSpeaker(state);
@@ -519,11 +523,17 @@ test("discussion cannot advance to nominations until the speaker queue is comple
     speakerOrder:["a","b"],speakerOrderRound:1,speakerIndex:0,speakerSkippedIds:[],
     players:[
       {id:"a",name:"A",seat:1,alive:true,role:{team:"town"}},
-      {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}}
+      {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}},
+      {id:"c",name:"C",seat:3,alive:false,role:{team:"town"}},
+      {id:"d",name:"D",seat:4,alive:false,role:{team:"town"}},
+      {id:"e",name:"E",seat:5,alive:false,role:{team:"town"}}
     ]
   };
   assert.equal(engine.transitionPhase(state,"nomination").ok,false);
-  const done = engine.advanceSpeaker(state);
+  const secondSpeaker = engine.advanceSpeaker(state);
+  assert.equal(secondSpeaker.currentSpeakerId,"b");
+  assert.equal(engine.transitionPhase(secondSpeaker.state,"nomination").ok,false);
+  const done = engine.advanceSpeaker(secondSpeaker.state);
   assert.equal(done.done,true);
   assert.equal(engine.transitionPhase(done.state,"nomination").ok,true);
 });
