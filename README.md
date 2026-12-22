@@ -13,7 +13,8 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Day voting is limited to nominated living candidates, validates voter eligibility, detects ties, supports a revote among tied candidates, and records an explicit moderator no-elimination decision.
 - Godfather's five-card last-move pack is drawn randomly after a daytime vote-out: identity disclosure, silence of the lambs, handcuff, face change, and beautiful mind. Card effects are processed by the scenario engine and stored in the save state and event history.
 - Optional night outcome recording, vote tally, tie detection, and elimination.
-- Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
+- Player status board, event log, a 5-minute discussion/defense timer, and undo for recorded state changes.
+- Seat-ordered daily speaking queue for living players; Last Move silence skips affected players, and the moderator can set a 30/45/60/90/120-second timer for each speaker. The queue state and selected duration are persisted.
 - Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.
 - Offline PWA shell and local browser storage for names and game state snapshots.
 - Atomic two-slot browser persistence with checksum verification, validated recovery and legacy-save fallback.
@@ -21,6 +22,9 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 
 ## Scenario-engine milestone
 
+- Added and integrated a data-driven Classic ruleset with one Doctor, one Detective when available, a configurable Mafia team, and simple citizens.
+- Classic night processing is wired into the moderator UI: Mafia target selection, Doctor protection, Detective alignment report, Handcuff blocking, and a required night-resolution step before morning.
+- Classic setup rejects an initial Mafia parity/majority so a new game does not begin in an already-triggered win state.
 - Added and integrated a data-driven Godfather ruleset for the documented 11-player Nostradamus variant.
 - Godfather role deck is now used by setup and private role reveal; the team-size field is hidden for this fixed composition.
 - Added role metadata, faction labels, ability-use limits, and first-night / regular-night ordering.
@@ -34,12 +38,12 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- The Godfather moderator panel includes the five-card last-move pack. "Silence of the Lambs" records a visible status for the moderator; speaking turns are not automatically enforced yet. Not every Godfather role interaction is automated; the Leon role remains moderator-managed.
+- The Godfather moderator panel includes the five-card last-move pack. "Silence of the Lambs" now affects the seat-ordered speaker queue and skips the marked players; the app cannot physically mute people in an in-person game. Not every Godfather role interaction is automated; the Leon role remains moderator-managed.
 - Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
-- Classic still uses the simplified two-team winner check.
+- Classic night actions are automated for the selected base rules, but the role composition and Doctor/Detective rules are a Mini Mafia variant and have not been validated against every tournament or Mafia Plus ruleset. The two-team winner check remains simplified.
 - Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.
 - The neural narrator requires a first-time model download (~46 MB) and access to the ONNX Runtime Web CDN during initialization. Browser-level audio output still depends on device playback support.
-- CI tests cover the scenario-engine foundation, phase-state transitions, and browser-persistence module, not full end-to-end gameplay.
+- CI tests cover the scenario-engine foundation (including Classic night actions, speaker queue, and last-move effects), phase-state transitions, and browser-persistence module, not full end-to-end gameplay.
 - Real-device pronunciation, model-cache recovery, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
