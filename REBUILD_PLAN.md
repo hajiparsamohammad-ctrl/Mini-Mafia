@@ -42,27 +42,28 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 - Added `scenario-engine.js` with role metadata for the 11-player Godfather / Nostradamus variant.
 - Added the role list, faction definitions, ability metadata, and ordered first-night / regular-night sequence.
 - Integrated the Godfather deck into setup and private role reveal.
-- Added a first-night alignment control for Nostradamus and connected the Godfather faction-aware winner evaluator.
-- Added faction counting and automated tests for role composition, player-count scaling, night order, faction counts, alignment-aware winner checks, and abstract night-action resolution.
-- Added a pure night resolver covering the main role-action categories; the next task is to connect its inputs and results to the moderator UI.
+- Added and connected the Godfather night-action panel for supported role inputs and results.
+- Added the first-night Nostradamus report, forced-alignment handling, and faction-aware winner evaluation.
+- Added a draft Zodiac 10–15 player deck, three-faction winner evaluator, and final-three decision panel.
+- Expanded automated tests for both scenario decks, parity rules, final-three outcomes, and key Godfather night-resolution cases.
 - Expanded GitHub Actions to syntax-check the engine and run the Node test suite.
 
 ### Source basis and rule caveats
 - The Godfather baseline uses the 11-player composition and night sequence documented by WhiteShow: https://whiteshow.online/scenarios/godfather
 - Additional exceptions were cross-checked against the Mafia Farid scenario guide: https://mafia.farid.one/scenario-pedar-khande
 - Public guides vary on some details. The ruleset is explicitly versioned and ambiguous interactions are not silently treated as universal rules.
-- Zodiac remains separate until its exact variant and edge cases are locked.
+- Zodiac is integrated as a draft three-faction ruleset; role-specific actions and exact variant verification remain pending.
 
 ### Still incomplete
 - Godfather role data and faction evaluation are connected to setup/reveal and the first-night alignment control.
-- Full interactive role action queue, action resolution, ability blocking/protection/revival interactions, and all victory edge cases are pending.
-- Zodiac's role deck, action queue, faction alliances, and win conditions are pending.
+- Some Godfather role-specific actions remain moderator-managed; additional interaction and endgame edge-case tests are pending.
+- Zodiac role actions and the exact official composition remain moderator-managed / unverified.
 - No real browser/mobile playthrough or device voice test has been completed.
 - No Android APK has been produced.
 
 ### Next implementation priority
-1. Integrate the Godfather data model into setup, role reveal, night action UI, and endgame checks.
-2. Add action-resolution tests for each role and all interaction combinations.
-3. Lock and implement the selected Zodiac variant.
-4. Improve Persian narration, then perform browser/mobile QA.
+1. Complete non-weapon role-action controls and edge-case validation for the Godfather panel.
+2. Verify the draft Zodiac deck and add tests for its moderator-managed role actions.
+3. Improve Persian narration and add reliable game restore after reload.
+4. Perform browser and mobile gameplay QA.
 5. Build and verify the Android package only after gameplay QA.
