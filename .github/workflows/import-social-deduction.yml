@@ -42,6 +42,7 @@ jobs:
           rsync -a --delete \
             --exclude='/.git/' \
             --exclude='/.github/workflows/import-social-deduction.yml' \
+            --exclude='/SOURCE_REVIEW.md' \
             /tmp/social-deduction-source/ ./
           rm -rf /tmp/social-deduction-source
 
@@ -55,6 +56,9 @@ jobs:
 
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Sync Capacitor Android project required by license checks
+        run: pnpm run android:sync
 
       - name: Run upstream quality checks and tests
         run: pnpm run check
