@@ -633,6 +633,37 @@ function renderInto(html){
   document.getElementById('card').innerHTML = html;
 }
 
+/* Persian narrator: uses a locally installed fa-IR browser voice when available.
+   If no Persian voice exists, the Persian caption remains visible as a fallback. */
+let narratorCaptionTimer = null;
+function narrateFa(message){
+  let caption = document.getElementById('narratorCaption');
+  if (!caption){
+    caption = document.createElement('div');
+    caption.id = 'narratorCaption';
+    caption.setAttribute('role', 'status');
+    caption.setAttribute('aria-live', 'polite');
+    caption.style.cssText = 'position:fixed;z-index:9999;left:12px;right:12px;bottom:14px;max-width:680px;margin:auto;padding:12px 16px;border:1px solid rgba(139,92,246,.55);border-radius:14px;background:rgba(12,10,22,.96);color:#f3f1ea;text-align:center;direction:rtl;font:600 14px/1.8 system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.4)';
+    document.body.appendChild(caption);
+  }
+  caption.textContent = message;
+  caption.style.display = 'block';
+  clearTimeout(narratorCaptionTimer);
+  narratorCaptionTimer = setTimeout(() => { caption.style.display = 'none'; }, 6500);
+
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+  const voices = window.speechSynthesis.getVoices();
+  const faVoice = voices.find(v => /^fa([_-]|$)/i.test(v.lang));
+  if (!faVoice) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(message);
+  utterance.lang = 'fa-IR';
+  utterance.voice = faVoice;
+  utterance.rate = 0.92;
+  utterance.pitch = 0.95;
+  window.speechSynthesis.speak(utterance);
+}
+
 /* =========================================================================
    SCREEN 1 — HOME
    ========================================================================= */
@@ -923,6 +954,7 @@ function prepareNight(){
   game.orderIndex = 0;
 
   currentScreen = 'nightBegin';
+  narrateFa(`شب شماره ${game.round} آغاز شد. لطفاً سکوت را رعایت کنید و تلفن را طبق نوبت جابه‌جا کنید.`);
   setBackground('nightBegin');
   setBackBtn(false);
   setGear(false);
@@ -1082,6 +1114,10 @@ function resolveNight(){
   }
 
   currentScreen = 'morning';
+  const morningSpeech = notSaved.length || savedAndTargeted.length
+    ? 'صبح شد. گزارش شب آماده است. نتیجه را روی صفحه مشاهده کنید.'
+    : 'صبح شد. در این شب اتفاقی برای گزارش ثبت نشده است.';
+  narrateFa(morningSpeech);
   setBackground('morning');
   renderInto(`
     <div class="eyebrow">Morning · Round ${game.round}</div>
@@ -1097,6 +1133,7 @@ function resolveNight(){
    ========================================================================= */
 function startDay(){
   currentScreen = 'day';
+  narrateFa('روز آغاز شد. زمان گفت‌وگو و بررسی نظرات بازیکنان است.');
   setBackground('day');
   renderDayScreen();
 
@@ -1149,6 +1186,7 @@ function updateDayTimerDisplay(s){
 let voteCountdownHandle = null;
 
 function startVoting(){
+  narrateFa('زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.');
   clearInterval(game.discussionTimerHandle);
   game.pendingSelection = null;
   currentScreen = 'voting';
@@ -1207,6 +1245,7 @@ function showVoteResultDirect(id){
   setBackground('voteResult');
 
   if (id === null || id === undefined){
+    narrateFa('رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.');
     game.lastVoteResult = { tie: true, eliminatedId: null };
     renderInto(`
       <div class="eyebrow">Vote Result</div>
@@ -1219,6 +1258,7 @@ function showVoteResultDirect(id){
     `);
   } else {
     const elim = playerById(id);
+    narrateFa(`${elim.name} از ادامه بازی خارج شد. نقش او در این مرحله اعلام نمی‌شود.`);
     elim.alive = false;
     game.lastVoteResult = { tie: false, eliminatedId: id };
     renderInto(`
