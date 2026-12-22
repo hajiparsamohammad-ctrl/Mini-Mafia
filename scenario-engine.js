@@ -400,7 +400,7 @@
     if (state.phase === "last_move") {
       const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
       const restoredByBeautifulMind = pending && pending.alive && state.lastMoveResolved === true && state.lastMoveCardId === "beautiful_mind";
-      if(!pending||(!pending.alive&&!restoredByBeautifulMind)||!Array.isArray(state.lastMoveDeckRemaining)||
+      if(!pending||(pending.alive&&!restoredByBeautifulMind)||!Array.isArray(state.lastMoveDeckRemaining)||
         state.lastMoveDeckRemaining.some(id=>!LAST_MOVE_CARDS.some(card=>card.id===id))) return {ok:false,error:"Pending last-move state is invalid."};
     }
     if(state.lastMoveCardId!==null&&state.lastMoveCardId!==undefined&&!LAST_MOVE_CARDS.some(card=>card.id===state.lastMoveCardId)) return {ok:false,error:"Last-move card is unknown."};

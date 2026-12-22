@@ -56,7 +56,7 @@
     if (game.phase === "last_move") {
       const pending = game.players.find(player => player.id === game.pendingLastMovePlayerId);
       const restored = pending && pending.alive && game.lastMoveResolved === true && game.lastMoveCardId === "beautiful_mind";
-      if (game.scenario !== "godfather" || !pending || (!pending.alive && !restored) ||
+      if (game.scenario !== "godfather" || !pending || (pending.alive && !restored) ||
           !Array.isArray(game.lastMoveDeckRemaining) ||
           game.lastMoveDeckRemaining.some(id => !["identity_disclosure","silence_sheep","handcuff","face_change","beautiful_mind"].includes(id))) {
         return { ok: false, error: "Last-move state is invalid." };
