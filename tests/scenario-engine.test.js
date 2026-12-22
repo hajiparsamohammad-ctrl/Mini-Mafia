@@ -666,7 +666,7 @@ test("Leon removes a Mafia member and consumes one special action", () => {
   assert.equal(result.players.find(p=>p.id==="s").alive,false);
   assert.equal(result.players.find(p=>p.id==="l").alive,true);
   assert.equal(result.players.find(p=>p.id==="l").abilityUses.professional_strike,1);
-  assert.ok(result.events.some(event=>event.type==="leon_success"&&event.targetId==="s"));
+  assert.ok(result.events.some(event=>event.type==="eliminated"&&event.source==="leon"&&event.targetId==="s"));
 });
 
 test("Godfather armor absorbs Leon's first action but not the second", () => {
@@ -699,7 +699,7 @@ test("Leon is eliminated after targeting a non-Mafia player", () => {
   const result=engine.resolveGodfatherNight(players,{leonTargetId:"c"},{round:1});
   assert.equal(result.players.find(p=>p.id==="l").alive,false);
   assert.equal(result.players.find(p=>p.id==="c").alive,true);
-  assert.ok(result.events.some(event=>event.type==="leon_misfire"));
+  assert.ok(result.events.some(event=>event.type==="eliminated"&&event.source==="leon_misfire"&&event.targetId==="l"));
 });
 
 test("Handcuff prevents Leon's special action without consuming a use", () => {
