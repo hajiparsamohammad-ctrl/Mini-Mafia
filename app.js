@@ -624,7 +624,11 @@ function stopTimer(){
 }
 function updateTimer(){$("timerDisplay").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
 function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;clearSavedGame();$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden");}
-$("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLanguage();if(game)renderBoard()});
+$("langBtn").addEventListener("click",()=>{
+ lang=lang==="fa"?"en":"fa";applyLanguage();
+ if(game)renderBoard();
+ else if(!$("scenarioGuide").classList.contains("hidden"))renderScenarioGuide();
+});
 $("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
 $("roster").addEventListener("change",e=>{if(e.target.dataset.role!==undefined)manualRoles[Number(e.target.dataset.role)]=Number(e.target.value)});
