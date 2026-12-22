@@ -177,6 +177,7 @@
     }
     const round=Number.isInteger(options.round)&&options.round>0?options.round:1;
     const next=clonePlayers(players),events=[],reports={};
+    const aliveAtNightStart=new Set(next.filter(player=>player.alive).map(player=>player.id));
     const byId=id=>next.find(player=>player.id===id)||null;
     const mafias=next.filter(player=>player.alive&&player.role.id==="mafia");
     const doctor=findRole(next,"doctor");
@@ -210,7 +211,7 @@
     }
     if(detective&&actions.detectiveTargetId!=null&&!blockedIds.has(detective.id)){
       const target=byId(actions.detectiveTargetId);
-      if(target&&target.alive&&target.id!==detective.id){
+      if(target&&aliveAtNightStart.has(target.id)&&target.id!==detective.id){
         reports.detective={targetId:target.id,isMafia:target.role.team==="secret"};
       }else events.push({type:"invalid",message:"Detective target must be another living player."});
     }
