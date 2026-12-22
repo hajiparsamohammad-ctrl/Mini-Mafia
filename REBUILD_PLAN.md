@@ -36,3 +36,10 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 3. Decide whether to adapt it or use it only as an architectural reference.
 4. If selected, import source with its MIT license and attribution, then repair core logic before UI expansion.
 5. Implement the Mafia Plus-inspired workflow incrementally and test each milestone.
+
+
+## Latest work update (2026-12-22)
+- Confirmed the source repository contains 81 tracked files (about 323 KB), 42 role definitions, and 5 predefined scenarios.
+- Confirmed the source uses React 18, Vite, TypeScript, Zustand, and TanStack Router; package scripts include dev, build, preview, and lint.
+- Started the Git-object import into this repository. GitHub rejected the cross-repository tree operation because referenced source blobs are not all present in the destination repository. No import commit was made and the rebuild branch head remains unchanged at the audit-plan commit. This is a transfer limitation, not a build/test result.
+- Next transfer method must explicitly recreate missing blobs in the destination, or use a local Git clone/import workflow. Do not claim source import or build verification until completed.
