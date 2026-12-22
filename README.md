@@ -15,14 +15,23 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Persian/English browser speech synthesis when the device provides a suitable voice; on-screen narration remains available as fallback.
 - Offline PWA shell and local browser storage for names and game state snapshots.
 
+## Scenario-engine milestone
+
+- Added a data-driven Godfather ruleset foundation for the documented 11-player Nostradamus variant.
+- Added role metadata, faction labels, ability-use limits, and first-night / regular-night ordering.
+- Added faction counting that distinguishes the independent role.
+- Added automated Node tests for the deck, night order, and faction evaluation.
+
+This is a rules-engine foundation, not yet a complete interactive implementation. The current UI still uses its older demonstration role assignment and does not yet execute the new role actions.
+
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- Scenario role decks are currently simplified placeholders. They are not verified tournament-accurate Godfather or Zodiac rulesets.
-- Night abilities are not yet executed through a complete role-by-role action queue. The moderator records the night outcome.
-- The current victory check treats all hidden-team roles as one team; three-sided Zodiac victory/alliance rules are not implemented.
+- Godfather role actions are not yet wired into the moderator UI; some role interactions still require rule-level verification.
+- Zodiac role deck, action queue, independent-faction interactions, and endgame rules are not implemented.
+- The current UI victory check remains the earlier simplified check until the new engine is integrated.
 - No automatic game restoration after closing/reloading has been verified.
 - Speech quality and availability depend on the browser and installed device voices.
-- GitHub Actions currently passes JavaScript syntax validation, PWA manifest parsing, and required-file checks.
+- CI tests cover the scenario-engine foundation, not full gameplay.
 - A real browser/device playthrough, voice availability check, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
