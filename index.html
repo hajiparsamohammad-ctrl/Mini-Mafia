@@ -32,6 +32,7 @@
 <section id="boardPanel" class="panel hidden">
 <div class="board-top"><div><p class="eyebrow" data-i18n="moderatorPanel">MODERATOR PANEL</p><h2 id="boardTitle">شب اول</h2></div><div class="timer"><b id="timerDisplay">05:00</b><div><button id="timerStart" class="tiny">▶</button><button id="timerReset" class="tiny">↺</button></div></div></div>
 <div id="narration" class="narration" aria-live="polite"></div><div class="board-actions"><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="nextPhaseBtn" class="btn primary" data-i18n="toDay">پایان شب و شروع روز</button></div>
+<div id="nostradamusPanel" class="night-result hidden"><label class="field"><span>انتخاب هم‌پیمانی نوستراداموس پس از شب معارفه</span><select id="nostradamusAlignment"><option value="">انتخاب نشده</option><option value="town">همراه شهروندان</option><option value="mafia">همراه مافیا</option></select></label><p class="fineprint">این انتخاب پس از دریافت اطلاعات شب معارفه توسط گرداننده ثبت شود.</p></div>
 <div id="nightResult" class="night-result"><label class="field"><span data-i18n="nightOutcome">نتیجهٔ ثبت‌شدهٔ شب (اختیاری)</span><select id="nightTarget"><option value="">بدون حذف</option></select></label><button id="confirmNight" class="btn quiet" data-i18n="confirmOutcome">ثبت نتیجهٔ شب</button></div>
 <div id="votingPanel" class="hidden"><h3 data-i18n="voteTitle">ثبت رأی بازیکنان</h3><p class="muted" data-i18n="voteHint">برای هر بازیکن، گزینهٔ موردنظر را انتخاب کن؛ رأی‌ها قابل بازبینی‌اند.</p><div id="voteRows" class="vote-rows"></div><button id="countVotes" class="btn primary" data-i18n="countVotes">محاسبه نتیجه رأی</button><div id="voteResult" class="vote-result"></div></div>
 <div class="board-bottom"><div><h3 data-i18n="rosterStatus">وضعیت بازیکنان</h3><div id="statusList" class="status-list"></div></div><div><h3 data-i18n="eventLog">گزارش رویدادها</h3><ol id="eventLog" class="event-log"></ol></div></div>
@@ -39,5 +40,6 @@
 <section id="resultPanel" class="panel hidden result-panel"><p class="eyebrow">GAME OVER</p><h2 id="winnerText"></h2><p class="muted" data-i18n="gameEnded">بازی به پایان رسید.</p><button id="newGame" class="btn primary" data-i18n="newGame">بازی جدید</button></section>
 </section>
 </main><div id="toast" class="toast" role="status"></div>
+<script src="./scenario-engine.js"></script>
 <script src="./app.js"></script>
 </body></html>
