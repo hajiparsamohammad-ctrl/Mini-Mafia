@@ -886,6 +886,9 @@ const I18N_EN_FA = [
   ["Cast the Group's Vote","ثبت رأی گروه"],
   ["The Truth Revealed","حقیقت آشکار شد"],
   ["Your role remains hidden until the final reveal.","نقش شما تا نمایش نهایی مخفی می‌ماند."]
+  ["Zodiac has won the game.","زودیاک برنده بازی شد."],
+  ["The Mafia team has won the game.","تیم مافیا برنده بازی شد."],
+  ["The Town team has won the game.","تیم شهروندان برنده بازی شد."]
 ];
 
 function translateMarkup(markup){
@@ -932,6 +935,22 @@ function renderInto(html){
 /* Persian narrator: uses a locally installed fa-IR browser voice when available.
    If no Persian voice exists, the Persian caption remains visible as a fallback. */
 let narratorCaptionTimer = null;
+function speakNarrator(message){
+  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;
+  const speak=()=>{
+    const voices=window.speechSynthesis.getVoices();
+    const voice=voices.find(v=>appLanguage==='fa'?/^fa([_-]|$)/i.test(v.lang):/^en([_-]|$)/i.test(v.lang));
+    if(!voice)return;
+    window.speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance(message);
+    utterance.lang=appLanguage==='fa'?'fa-IR':'en-US';
+    utterance.voice=voice;utterance.rate=0.92;utterance.pitch=0.95;
+    window.speechSynthesis.speak(utterance);
+  };
+  if(window.speechSynthesis.getVoices().length)speak();
+  else window.speechSynthesis.addEventListener('voiceschanged',speak,{once:true});
+}
+
 function narrateFa(message){
   const EN = {
     'شب شماره 1 آغاز شد. لطفاً سکوت را رعایت کنید و تلفن را طبق نوبت جابه‌جا کنید.':'Night 1 has begun. Please remain quiet and pass the phone in turn.',
@@ -957,17 +976,7 @@ function narrateFa(message){
   clearTimeout(narratorCaptionTimer);
   narratorCaptionTimer = setTimeout(() => { caption.style.display = 'none'; }, 6500);
 
-  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
-  const voices = window.speechSynthesis.getVoices();
-  const wantedVoice = voices.find(v => appLanguage === 'fa' ? /^fa([_-]|$)/i.test(v.lang) : /^en([_-]|$)/i.test(v.lang));
-  if (!wantedVoice) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(spokenMessage);
-  utterance.lang = appLanguage === 'fa' ? 'fa-IR' : 'en-US';
-  utterance.voice = wantedVoice;
-  utterance.rate = 0.92;
-  utterance.pitch = 0.95;
-  window.speechSynthesis.speak(utterance);
+  speakNarrator(spokenMessage);
 }
 
 /* =========================================================================
@@ -1678,11 +1687,13 @@ function showNextRound(){
    WIN SCREENS
    ========================================================================= */
 function showZodiacWin(){
+  narrateFa('زودیاک برنده بازی شد.');
   currentScreen='zodiacWin';setBackground('mafiaWin');setBackBtn(false);
   renderInto('<div class="win-banner"><div class="win-icon">☄️</div><div class="win-title mafia">Zodiac Wins</div><p class="win-desc">The independent side has reached its victory condition.</p></div><button class="btn btn-mafia" onclick="showFinalReveal()">View Final Reveal</button>');
 }
 
 function showMafiaWin(){
+  narrateFa('تیم مافیا برنده بازی شد.');
   currentScreen = 'mafiaWin';
   setBackground('mafiaWin');
   setBackBtn(false);
@@ -1697,6 +1708,7 @@ function showMafiaWin(){
 }
 
 function showCivilianWin(){
+  narrateFa('تیم شهروندان برنده بازی شد.');
   currentScreen = 'civilianWin';
   setBackground('civilianWin');
   setBackBtn(false);
