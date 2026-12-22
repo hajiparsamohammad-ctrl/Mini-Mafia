@@ -314,6 +314,7 @@ test("phase graph rejects skipped stages", () => {
 
 test("voting to the next night increments round and clears votes", () => {
   const state = phaseGame("voting");
+  state.dayResultResolved = true;
   const moved = engine.transitionPhase(state, "night");
   assert.equal(moved.ok, true);
   assert.equal(moved.state.round, 2);
