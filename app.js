@@ -169,7 +169,7 @@ function checkWinner(){
  const alive=game.players.filter(p=>p.alive),secret=alive.filter(p=>p.role.team==="secret").length,town=alive.length-secret;
  if(secret===0)return tr("citizen");if(secret>=town)return tr("secretTeam");return null
 }
-function showWinner(){stopTimer();$("boardPanel").classList.add("hidden");$("revealPanel").classList.add("hidden");$("resultPanel").classList.remove("hidden");$("winnerText").textContent=tr("winner")+": "+game.winner;log(tr("gameEnded"));save();announce(tr("winner")+" "+game.winner)}
+function showWinner(){stopTimer();$("boardPanel").classList.add("hidden");$("revealPanel").classList.add("hidden");$("resultPanel").classList.remove("hidden");$("winnerText").textContent=tr("winner")+": "+game.winner;if(!game.log.some(x=>x.message===tr("gameEnded")))log(tr("gameEnded"));save();announce(tr("winner")+" "+game.winner)}
 function resolveZodiacChaos(){
  if(game.scenario!=="zodiac")return;
  const choice=$("zodiacChaosChoice").value;
@@ -274,7 +274,11 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>speakNarration());$("voicePrepareBtn").addEventListener("click",prepareNarrator);$("voiceStopBtn").addEventListener("click",stopNarratorAudio);$("narratorVoice").addEventListener("change",()=>{const labels={voa_man:"صدای مردانه",parisa:"پریسا",mana:"مانا"};narratorStatus("صدای انتخاب‌شده: "+(labels[$("narratorVoice").value]||$("narratorVoice").value))});
 $("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;updateTimer()});
 $("undoBtn").addEventListener("click",()=>{if(!undoStack.length){toast(lang==="fa"?"مرحله‌ای برای بازگشت وجود ندارد.":"Nothing to undo.");return}game=JSON.parse(undoStack.pop());save();if(game.phase==="reveal")showReveal();else showBoard();renderGame()});
-$("exitBtn").addEventListener("click",resetGame);$("newGame").addEventListener("click",()=>{game=null;stopTimer();$("resultPanel").classList.add("hidden");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden")});
+$("exitBtn").addEventListener("click",resetGame);$("newGame").addEventListener("click",()=>{game=null;stopTimer();localStorage.removeItem("mini_mafia_game_v2");$("resultPanel").classList.add("hidden");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden")});
+$("resumeSavedGame").addEventListener("click",()=>{if(!savedGameCandidate)return;game=savedGameCandidate;undoStack=[];$("resumeCard").classList.add("hidden");$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=game.scenario==="godfather"?"پدرخوانده":game.scenario==="zodiac"?"زودیاک":"کلاسیک";if(game.winner)showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame();});
+$("discardSavedGame").addEventListener("click",()=>{localStorage.removeItem("mini_mafia_game_v2");savedGameCandidate=null;$("resumeCard").classList.add("hidden");toast("بازی ذخیره‌شده پاک شد؛ می‌توانی بازی تازه بسازی.");});
+let savedGameCandidate=null;
 try{const saved=JSON.parse(localStorage.getItem("mini_mafia_names")||"null");if(Array.isArray(saved)&&saved.length>=5&&saved.length<=59)names=saved}catch{}
+try{const savedGame=JSON.parse(localStorage.getItem("mini_mafia_game_v2")||"null");if(savedGame&&Array.isArray(savedGame.players)&&savedGame.players.length>=5&&savedGame.players.length<=59&&["reveal","night","discussion","voting"].includes(savedGame.phase)&&savedGame.players.every(p=>p&&typeof p.name==="string"&&p.role&&typeof p.alive==="boolean")){savedGameCandidate=savedGame;$("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":"رأی‌گیری");$("resumeCard").classList.remove("hidden")}}catch{}
 $("playerCount").value=names.length;applyLanguage();renderRoster();updateTimer();
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
