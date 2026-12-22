@@ -1,0 +1,61 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const store = new Map();
+global.localStorage = {
+  getItem(key) { return store.has(key) ? store.get(key) : null; },
+  setItem(key, value) { store.set(key, String(value)); },
+  removeItem(key) { store.delete(key); }
+};
+require("../persistence.js");
+const persistence = global.MiniMafiaPersistence;
+
+function sampleGame(round = 1) {
+  return {
+    scenario: "classic", phase: "discussion", round, revealIndex: 0,
+    winner: null, log: [{ round, phase: "discussion", message: "Day started" }],
+    players: Array.from({ length: 5 }, (_, i) => ({
+      id: "p" + (i + 1), name: "Player " + (i + 1), seat: i + 1,
+      role: { name: i < 2 ? "Mafia" : "Citizen", team: i < 2 ? "secret" : "town" },
+      alive: true, vote: null, abilityUses: {}
+    }))
+  };
+}
+
+test("atomic save round-trips the game, undo history, and timer", () => {
+  const payload = {
+    game: sampleGame(),
+    undoStack: [JSON.stringify(sampleGame())],
+    timer: { remainingMs: 125000, running: false, deadlineAt: null }
+  };
+  assert.equal(persistence.save(payload).ok, true);
+  const loaded = persistence.load();
+  assert.equal(loaded.payload.game.players.length, 5);
+  assert.equal(loaded.payload.undoStack.length, 1);
+  assert.equal(loaded.payload.timer.remainingMs, 125000);
+});
+
+test("a newer corrupt slot falls back to the last valid slot", () => {
+  const first = persistence.save({ game: sampleGame(1), undoStack: [], timer: { remainingMs: 300000, running: false, deadlineAt: null } });
+  assert.equal(first.ok, true);
+  const second = persistence.save({ game: sampleGame(2), undoStack: [], timer: { remainingMs: 240000, running: false, deadlineAt: null } });
+  assert.equal(second.ok, true);
+  store.set(second.slot, "{broken");
+  assert.equal(persistence.load().payload.game.round, 1);
+});
+
+test("invalid player and timer data are rejected", () => {
+  const badGame = sampleGame();
+  badGame.players[1].seat = badGame.players[0].seat;
+  assert.equal(persistence.validateGame(badGame).ok, false);
+  assert.equal(persistence.save({
+    game: sampleGame(), undoStack: [],
+    timer: { remainingMs: -1, running: false, deadlineAt: null }
+  }).ok, false);
+});
+
+test("clear removes both generations of the save slots", () => {
+  persistence.save({ game: sampleGame(), undoStack: [], timer: { remainingMs: 300000, running: false, deadlineAt: null } });
+  assert.equal(persistence.clear(), true);
+  assert.equal(persistence.load(), null);
+});

@@ -5,7 +5,7 @@ const fa={
 const en={
  subtitle:"Game master control panel",offline:"Offline",hero:'The table is <em>under your control.</em>',intro:"A focused moderator for a smooth Mafia game, from seating to the final vote.",maxPlayers:"MAX PLAYERS",scenarios:"BASE SCENARIOS",step1:"STEP 1",setupTitle:"Create game table",scenario:"Scenario",count:"Number of players",teamCount:"Hidden-team members",assignment:"Role assignment",random:"Random",manual:"Manual",players:"Players & seating order",rosterHint:"Enter names and use the arrows to change seat order.",reset:"Reset names",start:"Create game & assign roles →",privacy:"Game data stays on this device. Each player's role is revealed privately.",liveGame:"LIVE GAME",undo:"Undo ↶",exit:"End game",alive:"Alive",out:"Out",round:"Round",privateReveal:"PRIVATE ROLE REVEAL",passPhone:"Pass the device to this player only.",showRole:"Reveal my role",hideNext:"Hide & next player",moderatorPanel:"MODERATOR PANEL",speak:"Read announcement",voiceLabel:"Narrator voice",voiceMale:"Male voice (experimental)",voiceParisa:"Parisa",voiceMana:"Mana",voicePrepare:"Prepare voice · 46 MB",voiceStop:"Stop voice",voiceInitial:"Download the voice model once to enable Persian narration.",toDay:"End night & start day",nightOutcome:"Recorded night outcome (optional)",confirmOutcome:"Record night outcome",voteTitle:"Record player votes",voteHint:"Choose a vote for each player. Votes can be reviewed.",countVotes:"Count votes",rosterStatus:"Player status",eventLog:"Event log",gameEnded:"The game has ended.",newGame:"New game",night:"Night",day:"Day",discussion:"Discussion",voting:"Voting",noElimination:"No elimination",citizen:"Town",secretTeam:"Hidden team",draw:"Tie. Revote or moderator decision required.",noVotes:"No valid votes were recorded.",winner:"Winner",timerDone:"Time is up.",player:"Player",role:"Role",seat:"Seat",aliveStatus:"Alive",deadStatus:"Out",none:"No vote",voteFor:"Vote for",started:"Game started.",roleAssigned:"Roles assigned.",invalid:"Player or role counts are invalid.",confirmExit:"End the current game?",nightStart:"Night has fallen. The moderator should resolve role actions using the selected scenario.",dayStart:"Day has begun. Start the discussion.",voteStart:"Voting has started.",voteWinner:"Most votes for",eliminated:"was eliminated.",noWinner:"No winner has been determined yet."
 };
-let lang="fa",names=Array.from({length:11},(_,i)=>"بازیکن "+(i+1)),game=null,undoStack=[],timer=null,seconds=300,manualRoles=[];
+let lang="fa",names=Array.from({length:11},(_,i)=>"بازیکن "+(i+1)),game=null,undoStack=[],timer=null,seconds=300,manualRoles=[],timerDeadline=0,timerRunning=false,restoreTimerSnapshot=null,savedGameCandidate=null;
 const dict=()=>lang==="fa"?fa:en;
 function tr(key){return dict()[key]||key}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -48,12 +48,21 @@ function renderRoster(){
 function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function snapshot(){if(game)undoStack.push(JSON.stringify(game));if(undoStack.length>40)undoStack.shift()}
 function log(message){game.log.unshift({round:game.round,phase:game.phase,message});game.log=game.log.slice(0,80)}
-function save(){try{localStorage.setItem("mini_mafia_game_v2",JSON.stringify(game));localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}
+function save(){
+ if(!game)return {ok:false,error:"No active game."};
+ const timerSnapshot={remainingMs:timerRunning?Math.max(0,timerDeadline-Date.now()):Math.max(0,seconds*1000),running:timerRunning,deadlineAt:timerRunning?timerDeadline:null};
+ const result=window.MiniMafiaPersistence.save({game,undoStack:undoStack.slice(-40),timer:timerSnapshot});
+ if(!result.ok){console.error("Mini Mafia save failed:",result.error);return result}
+ try{localStorage.setItem("mini_mafia_game_v2",JSON.stringify(game));localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch(error){console.warn("Legacy save mirror failed:",error)}
+ return result;
+}
+function clearSavedGame(){window.MiniMafiaPersistence.clear();try{localStorage.removeItem("mini_mafia_game_v2")}catch{}savedGameCandidate=null;restoreTimerSnapshot=null;undoStack=[];}
 function startGame(){
  const n=names.length,team=Number($("teamCount").value),scenario=$("scenario").value;
  const minPlayers=scenario==="godfather"?11:scenario==="zodiac"?10:5,maxPlayers=59;
  if(n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||(scenario!=="godfather"&&scenario!=="zodiac"&&(team<1||team>=n))){toast(tr("invalid"));return}
  const deck=rolePool(scenario,n,team);if(!deck||deck.length!==n){toast(lang==="fa"?"برای ترکیب مرجع پدرخوانده حداقل ۱۱ بازیکن لازم است.":"The reference Godfather setup requires at least 11 players.");return}let assigned;if($("assignment").value==="random")assigned=shuffle(deck);else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
+ clearSavedGame();
  game={scenario,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false};
  undoStack=[];log(tr("started"));log(tr("roleAssigned"));save();$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=$("scenario").selectedOptions[0].text;showReveal();renderGame();
 }
@@ -258,10 +267,21 @@ function changePhase(){
  }else snapshot();
  if(game.phase==="night"){game.phase="discussion";log(tr("dayStart"))}else if(game.phase==="discussion"){game.phase="voting";game.players.forEach(p=>p.vote=null);log(tr("voteStart"))}else{const win=checkWinner();if(win){game.winner=win;showWinner();return}game.round++;game.phase="night";game.nightResolved=false;log(tr("nightStart"))}save();renderBoard()}
 function countVotes(){const selects=[...document.querySelectorAll("[data-vote]")];selects.forEach(s=>{game.players[Number(s.dataset.vote)].vote=s.value===""?null:Number(s.value)});const tally={};game.players.filter(p=>p.alive).forEach(p=>{if(p.vote!==null)tally[p.vote]=(tally[p.vote]||0)+1});const entries=Object.entries(tally).sort((a,b)=>b[1]-a[1]);const out=$("voteResult");if(!entries.length){out.textContent=tr("noVotes");return}if(entries.length>1&&entries[0][1]===entries[1][1]){out.textContent=tr("draw");return}const target=Number(entries[0][0]);out.innerHTML=esc(tr("voteWinner")+" "+game.players[target].name+" ("+entries[0][1]+") ")+'<button class="btn quiet" id="executeVote">'+(lang==="fa"?"ثبت خروج":"Confirm elimination")+'</button>';$("executeVote").addEventListener("click",()=>eliminate(target,"vote"))}
-function startTimer(){if(timer)return;timer=setInterval(()=>{seconds=Math.max(0,seconds-1);updateTimer();if(seconds===0){stopTimer();announce(tr("timerDone"))}},1000)}
-function stopTimer(){if(timer){clearInterval(timer);timer=null}}
+function startTimer(){
+ if(timer||seconds<=0)return;
+ timerRunning=true;timerDeadline=Date.now()+seconds*1000;save();
+ timer=setInterval(()=>{
+  seconds=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));updateTimer();
+  if(seconds===0){stopTimer();save();announce(tr("timerDone"))}
+ },250);
+}
+function stopTimer(){
+ if(timer){clearInterval(timer);timer=null}
+ if(timerRunning)seconds=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));
+ timerRunning=false;timerDeadline=0;
+}
 function updateTimer(){$("timerDisplay").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
-function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;localStorage.removeItem("mini_mafia_game_v2");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden");}
+function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;clearSavedGame();$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden");}
 $("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLanguage();if(game)renderBoard()});
 $("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
@@ -272,13 +292,39 @@ $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
 $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{const v=$("nightTarget").value;if(v!=="")eliminate(Number(v),"night");else toast(tr("noElimination"))});$("nightActionsPanel").addEventListener("click",e=>{if(e.target.id==="resolveNightBtn")resolveNightActions()});$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>speakNarration());$("voicePrepareBtn").addEventListener("click",prepareNarrator);$("voiceStopBtn").addEventListener("click",stopNarratorAudio);$("narratorVoice").addEventListener("change",()=>{const labels={voa_man:"صدای مردانه",parisa:"پریسا",mana:"مانا"};narratorStatus("صدای انتخاب‌شده: "+(labels[$("narratorVoice").value]||$("narratorVoice").value))});
-$("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;updateTimer()});
+$("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;save();updateTimer()});
 $("undoBtn").addEventListener("click",()=>{if(!undoStack.length){toast(lang==="fa"?"مرحله‌ای برای بازگشت وجود ندارد.":"Nothing to undo.");return}game=JSON.parse(undoStack.pop());save();if(game.phase==="reveal")showReveal();else showBoard();renderGame()});
-$("exitBtn").addEventListener("click",resetGame);$("newGame").addEventListener("click",()=>{game=null;stopTimer();localStorage.removeItem("mini_mafia_game_v2");$("resultPanel").classList.add("hidden");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden")});
-$("resumeSavedGame").addEventListener("click",()=>{if(!savedGameCandidate)return;game=savedGameCandidate;undoStack=[];$("resumeCard").classList.add("hidden");$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=game.scenario==="godfather"?"پدرخوانده":game.scenario==="zodiac"?"زودیاک":"کلاسیک";if(game.winner)showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame();});
-$("discardSavedGame").addEventListener("click",()=>{localStorage.removeItem("mini_mafia_game_v2");savedGameCandidate=null;$("resumeCard").classList.add("hidden");toast("بازی ذخیره‌شده پاک شد؛ می‌توانی بازی تازه بسازی.");});
-let savedGameCandidate=null;
+$("exitBtn").addEventListener("click",resetGame);$("newGame").addEventListener("click",()=>{game=null;stopTimer();clearSavedGame();$("resultPanel").classList.add("hidden");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden")});
+$("resumeSavedGame").addEventListener("click",()=>{
+ if(!savedGameCandidate)return;
+ game=savedGameCandidate;undoStack=restoredUndoStack.slice(-40);
+ if(restoreTimerSnapshot){
+  seconds=restoreTimerSnapshot.running&&Number.isFinite(restoreTimerSnapshot.deadlineAt)
+   ?Math.max(0,Math.ceil((restoreTimerSnapshot.deadlineAt-Date.now())/1000))
+   :Math.max(0,Math.ceil(restoreTimerSnapshot.remainingMs/1000));
+ }else seconds=300;
+ updateTimer();$("resumeCard").classList.add("hidden");$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");
+ $("gameTitle").textContent=game.scenario==="godfather"?"پدرخوانده":game.scenario==="zodiac"?"زودیاک":"کلاسیک";
+ if(game.winner)showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame();
+ if(restoreTimerSnapshot?.running&&seconds>0)startTimer();
+});
+$("discardSavedGame").addEventListener("click",()=>{clearSavedGame();$("resumeCard").classList.add("hidden");toast("بازی ذخیره‌شده پاک شد؛ می‌توانی بازی تازه بسازی.");});
+let restoredUndoStack=[];
 try{const saved=JSON.parse(localStorage.getItem("mini_mafia_names")||"null");if(Array.isArray(saved)&&saved.length>=5&&saved.length<=59)names=saved}catch{}
-try{const savedGame=JSON.parse(localStorage.getItem("mini_mafia_game_v2")||"null");if(savedGame&&Array.isArray(savedGame.players)&&savedGame.players.length>=5&&savedGame.players.length<=59&&["reveal","night","discussion","voting"].includes(savedGame.phase)&&savedGame.players.every(p=>p&&typeof p.name==="string"&&p.role&&typeof p.alive==="boolean")){savedGameCandidate=savedGame;$("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":"رأی‌گیری");$("resumeCard").classList.remove("hidden")}}catch{}
+try{
+ const restored=window.MiniMafiaPersistence.load();
+ let savedGame=restored?.payload?.game||null;
+ if(restored&&savedGame){
+  restoredUndoStack=Array.isArray(restored.payload.undoStack)?restored.payload.undoStack:[];
+  restoreTimerSnapshot=restored.payload.timer||null;
+ }else savedGame=JSON.parse(localStorage.getItem("mini_mafia_game_v2")||"null");
+ if(savedGame&&window.MiniMafiaPersistence.validateGame(savedGame).ok&&["reveal","night","discussion","voting"].includes(savedGame.phase)){
+  savedGameCandidate=savedGame;
+  $("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":"رأی‌گیری");
+  $("resumeCard").classList.remove("hidden");
+ }
+}catch(error){console.warn("Saved game recovery failed validation:",error)}
 $("playerCount").value=names.length;applyLanguage();renderRoster();updateTimer();
+window.addEventListener("pagehide",()=>{if(game)save()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&game)save()});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));

@@ -14,7 +14,8 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
 - Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.
 - Offline PWA shell and local browser storage for names and game state snapshots.
-- Saved-game detection and resume prompt after reload; this is implemented but still needs real-device recovery QA.
+- Atomic two-slot browser persistence with checksum verification, validated recovery and legacy-save fallback.
+- Saved-game resume now includes the Undo history and timer deadline/remaining time, not only the visible game state; browser lifecycle recovery still needs real-device QA.
 
 ## Scenario-engine milestone
 
@@ -33,9 +34,9 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 - The Godfather moderator panel now collects and processes its supported actions, but not every role interaction is automated; the Leon role remains moderator-managed.
 - Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
 - Classic still uses the simplified two-team winner check.
-- Automatic saved-game detection and resume are implemented; recovery across browser/device lifecycle still needs real-device QA.
+- Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.
 - The neural narrator requires a first-time model download (~46 MB) and access to the ONNX Runtime Web CDN during initialization. Browser-level audio output still depends on device playback support.
-- CI tests cover the scenario-engine foundation, not full gameplay.
+- CI tests cover the scenario-engine foundation and browser-persistence module, not full gameplay.
 - Real-device pronunciation, model-cache recovery, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
