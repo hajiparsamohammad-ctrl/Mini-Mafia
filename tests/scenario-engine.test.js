@@ -157,6 +157,7 @@ test("Nostradamus is forced to Mafia alignment when two selected players are Maf
     { id: "n", alive: true, role: { id: "nostradamus", team: "independent", uses: { intro_scan: 1 } }, abilityUses: {} },
     { id: "g", alive: true, role: { id: "godfather", team: "mafia" } },
     { id: "s", alive: true, role: { id: "saul", team: "mafia" } },
+    { id: "m", alive: true, role: { id: "matador", team: "mafia" } },
     { id: "c", alive: true, role: { id: "citizen", team: "town" } }
   ];
   const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "m"] }, { round: 1 });
