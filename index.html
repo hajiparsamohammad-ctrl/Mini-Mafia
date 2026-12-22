@@ -33,9 +33,9 @@
 <div class="board-top"><div><p class="eyebrow" data-i18n="moderatorPanel">MODERATOR PANEL</p><h2 id="boardTitle">شب اول</h2></div><div class="timer"><b id="timerDisplay">05:00</b><div><button id="timerStart" class="tiny">▶</button><button id="timerReset" class="tiny">↺</button></div></div></div>
 <div id="narration" class="narration" aria-live="polite"></div>
 <div class="narrator-controls">
- <label class="field narrator-voice"><span>صدای گوینده</span><select id="narratorVoice"><option value="voa_man">گویندهٔ مردانه</option><option value="parisa">پریسا</option><option value="mana">مانا</option></select></label>
- <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet">آماده‌سازی صدا · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voiceStopBtn" class="btn quiet">توقف صدا</button></div>
- <p id="voiceStatus" class="voice-status" role="status">برای فعال‌کردن گویندهٔ فارسی، یک‌بار مدل صدا را دریافت کن.</p>
+ <label class="field narrator-voice"><span data-i18n="voiceLabel">صدای گوینده</span><select id="narratorVoice"><option value="voa_man" data-i18n="voiceMale">گویندهٔ مردانه (آزمایشی)</option><option value="parisa" data-i18n="voiceParisa">پریسا</option><option value="mana" data-i18n="voiceMana">مانا</option></select></label>
+ <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet" data-i18n="voicePrepare">آماده‌سازی صدا · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voiceStopBtn" class="btn quiet" data-i18n="voiceStop">توقف صدا</button></div>
+ <p id="voiceStatus" class="voice-status" role="status" data-i18n="voiceInitial">برای فعال‌کردن گویندهٔ فارسی، یک‌بار مدل صدا را دریافت کن.</p>
  <small class="voice-credit">موتور گفتار: <a href="https://github.com/mallahYari/tiny-ava" target="_blank" rel="noopener">tiny-ava</a> · مدل فارسی آفلاین</small>
  <progress id="voiceProgress" class="voice-progress" max="1" value="0" hidden></progress>
 </div>
