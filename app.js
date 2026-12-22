@@ -171,7 +171,7 @@ function renderStatus(){const alive=game.players.filter(p=>p.alive).length;$("al
 function renderLog(){$("eventLog").innerHTML=game.log.map(x=>"<li>"+esc(x.message)+" <small>("+esc(x.phase)+" "+x.round+")</small></li>").join("")}
 function renderVotes(){$("voteRows").innerHTML=game.players.filter(p=>p.alive).map(p=>{const i=game.players.indexOf(p);return '<div class="vote-row"><span>'+esc(p.name)+'</span><select data-vote="'+i+'"><option value="">'+tr("none")+'</option>'+game.players.filter(x=>x.alive&&x!==p).map(x=>'<option value="'+game.players.indexOf(x)+'" '+(p.vote===game.players.indexOf(x)?"selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'}).join("")}
 function renderGame(){if(!game)return;renderStatus();renderLog();$("phaseLabel").textContent=tr(game.phase==="reveal"?"privateReveal":game.phase);$("roundLabel").textContent=(game.phase==="night"?tr("night"):tr("day"))+" "+game.round}
-function eliminate(index,reason){if(index===null||index===undefined)return;const p=game.players[index];if(!p||!p.alive)return;snapshot();if(p.role.team==="mafia")game.mafiaPreviouslyEliminated=true;p.alive=false;p.eliminatedRound=game.round;p.eliminationPhase=reason==="night"?"night":"day";p.vote=null;game.players.forEach(x=>{if(x.vote===index)x.vote=null});log(p.name+" "+tr("eliminated")+" ("+reason+")");const win=checkWinner();if(win){game.winner=win;showWinner()}else{save();renderBoard()}}
+function eliminate(index,reason,skipSnapshot=false){if(index===null||index===undefined)return;const p=game.players[index];if(!p||!p.alive)return;if(!skipSnapshot)snapshot();if(p.role.team==="mafia")game.mafiaPreviouslyEliminated=true;p.alive=false;p.eliminatedRound=game.round;p.eliminationPhase=reason==="night"?"night":"day";p.vote=null;game.players.forEach(x=>{if(x.vote===index)x.vote=null});log(p.name+" "+tr("eliminated")+" ("+reason+")");const win=checkWinner();if(win){game.winner=win;showWinner()}else{save();renderBoard()}}
 function checkWinner(){
  if(game.scenario==="zodiac"&&window.MiniMafiaEngine){
   const winner=window.MiniMafiaEngine.evaluateZodiacWinner(game.players,game.zodiacChaosChoice);
@@ -244,6 +244,7 @@ function resolveNightActions(){
  const result=window.MiniMafiaEngine.resolveGodfatherNight(game.players,actions,{round:game.round,previousMatadorTargetId:game.previousMatadorTargetId,mafiaPreviouslyEliminated:game.mafiaPreviouslyEliminated});
  const before=game.players;
  game.players=result.players;
+ game.kanePendingElimination=result.kanePendingElimination;
  game.previousMatadorTargetId=result.previousMatadorTargetId;
  if(before.some((p,i)=>p.alive&&p.role.team==='mafia'&&!game.players[i].alive))game.mafiaPreviouslyEliminated=true;
  if(result.reports.kane?.publicReveal){const target=game.players.find(p=>p.id===result.reports.kane.targetId);if(target)target.roleRevealed=true;}
@@ -279,8 +280,19 @@ function changePhase(){
  const transition=window.MiniMafiaEngine.transitionPhase(game,target);
  if(!transition.ok){undoStack.pop();toast(transition.error);return}
  game=transition.state;
- if(target==="discussion")log(tr("dayStart"));
- else if(target==="voting")log(tr("voteStart"));
+ if(target==="discussion"){
+  log(tr("dayStart"));
+  const pending=game.kanePendingElimination;
+  if(pending&&pending.afterRound<=game.round){
+   game.kanePendingElimination=null;
+   const kaneIndex=game.players.findIndex(player=>player.id===pending.playerId);
+   if(kaneIndex>=0&&game.players[kaneIndex].alive){
+    log(lang==="fa"?"به‌دلیل استعلام مثبت همشهری کین، او طبق قانون در ابتدای روز از بازی خارج شد.":"Citizen Kane leaves at the start of this day after the positive public report.");
+    eliminate(kaneIndex,"kane",true);
+    return;
+   }
+  }
+ }else if(target==="voting")log(tr("voteStart"));
  else log(tr("nightStart"));
  save();renderBoard();
 }

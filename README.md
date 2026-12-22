@@ -23,7 +23,8 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Godfather role deck is now used by setup and private role reveal; the team-size field is hidden for this fixed composition.
 - Added role metadata, faction labels, ability-use limits, and first-night / regular-night ordering.
 - Added moderator controls for the Godfather night phase, including team choice, blocking, protection, information reports, recruitment, and revival.
-- Added Nostradamus's first-night information report, forced-alignment rule, and faction-aware winner evaluation.
+- Added Nostradamus's first-night information report, forced-alignment rule, and faction-aware winner evaluation; the selected public rules reference counts living Nostradamus as Town for parity.
+- Added Citizen Kane's public positive-check reveal and scheduled next-day exit when Kane survives that night.
 - Added a draft Zodiac role deck and three-faction winner evaluation, including the final-three decision panel.
 - Added automated Node tests for both scenario decks, faction counts, night order, winner checks, and key Godfather night-resolution cases.
 
@@ -31,7 +32,7 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- The Godfather moderator panel now collects and processes its supported actions, but not every role interaction is automated; the Leon role remains moderator-managed.
+- The Godfather moderator panel now collects and processes its supported actions, including Citizen Kane's published delayed-exit rule, but not every role interaction is automated; the Leon role remains moderator-managed.
 - Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
 - Classic still uses the simplified two-team winner check.
 - Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.

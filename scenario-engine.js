@@ -127,11 +127,11 @@
 
   function evaluateGodfatherWinner(players, nostradamusAlignment) {
     const counts = countFactions(players);
-    if (counts.independent > 0 && !["town", "mafia"].includes(nostradamusAlignment)) return null;
-    // Nostradamus remains an independent player for parity, even after choosing a side.
-    // The chosen side only determines whether Nostradamus shares that side's eventual win.
+    // In this published ruleset, living Nostradamus counts as Town for parity
+    // regardless of the side selected during the introduction night.
+    const townForParity = counts.town + counts.independent;
     if (counts.mafia === 0) return "town";
-    if (counts.mafia >= counts.town) return "mafia";
+    if (counts.mafia >= townForParity) return "mafia";
     return null;
   }
 
@@ -239,7 +239,7 @@
     }
 
 
-    if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
+    if (kane && kane.alive && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
       const target = byId(actions.kaneTargetId);
       if (target && target.alive && consume(kane, "investigate_mafia", 1)) {
         const isMafia = target.role.team === "mafia";
@@ -274,10 +274,15 @@
       }
     }
 
+    const kanePendingElimination = reports.kane?.publicReveal && kane && kane.alive
+      ? { playerId: kane.id, targetId: reports.kane.targetId, afterRound: round + 1 }
+      : null;
+
     return {
       players: next,
       events,
       reports,
+      kanePendingElimination,
       blockedIds: [...blockedIds],
       protectedIds: [...protectedIds],
       previousMatadorTargetId: nextMatadorTargetId

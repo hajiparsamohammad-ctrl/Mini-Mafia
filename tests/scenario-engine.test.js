@@ -39,10 +39,11 @@ test("faction counting distinguishes the independent role", () => {
   assert.deepEqual(engine.countFactions(players), { town: 1, mafia: 1, independent: 1, alive: 3 });
 });
 
-test("winner evaluation waits for Nostradamus alignment", () => {
+test("Nostradamus counts as Town for parity even before alignment is selected", () => {
   const players = [
     { alive: true, role: { team: "town" } },
     { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "independent" } }
   ];
@@ -51,13 +52,24 @@ test("winner evaluation waits for Nostradamus alignment", () => {
   assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
 });
 
-test("town-aligned Nostradamus counts with town for parity", () => {
-  const players = [
+test("Mafia wins only when its count reaches Town plus living Nostradamus", () => {
+  const belowParity = [
     { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "independent" } }
   ];
-  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "mafia");
+  const atParity = [
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateGodfatherWinner(belowParity, "town"), null);
+  assert.equal(engine.evaluateGodfatherWinner(atParity, "mafia"), "mafia");
 });
 
 
@@ -108,14 +120,14 @@ test("Saul recruitment is limited to a simple citizen after a mafia exit", () =>
 });
 
 
-test("Nostradamus does not change mafia-town parity after choosing a side", () => {
+test("Nostradamus counts as Town for parity regardless of the chosen side", () => {
   const players = [
     { alive: true, role: { id: "citizen", team: "town" } },
     { alive: true, role: { id: "godfather", team: "mafia" } },
     { alive: true, role: { id: "nostradamus", team: "independent" } }
   ];
-  assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), "mafia");
-  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "mafia");
+  assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), null);
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
 });
 
 test("Nostradamus is counted as town in intro information", () => {
@@ -165,13 +177,30 @@ test("Nostradamus is forced to Mafia alignment when two selected players are Maf
   assert.equal(result.reports.nostradamus.forcedAlignment, "mafia");
 });
 
-test("Citizen Kane reads Godfather as Mafia", () => {
+test("Citizen Kane positive report is public and schedules Kane's exit for the next day", () => {
   const players = [
     { id: "k", alive: true, role: { id: "citizen_kane", team: "town", uses: { investigate_mafia: 1 } }, abilityUses: {} },
     { id: "g", alive: true, role: { id: "godfather", team: "mafia" } }
   ];
-  const result = engine.resolveGodfatherNight(players, { kaneTargetId: "g" });
+  const result = engine.resolveGodfatherNight(players, { kaneTargetId: "g" }, { round: 3 });
   assert.equal(result.reports.kane.result, true);
+  assert.equal(result.reports.kane.publicReveal, true);
+  assert.deepEqual(result.kanePendingElimination, { playerId: "k", targetId: "g", afterRound: 4 });
+});
+
+test("Citizen Kane's report is not announced if he is eliminated that night", () => {
+  const players = [
+    { id: "k", alive: true, role: { id: "citizen_kane", team: "town", uses: { investigate_mafia: 1 } }, abilityUses: {} },
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" } },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, {
+    kaneTargetId: "g",
+    mafiaChoice: { mode: "eliminate", targetId: "k" }
+  }, { round: 1 });
+  assert.equal(result.players.find(player => player.id === "k").alive, false);
+  assert.equal(result.reports.kane, undefined);
+  assert.equal(result.kanePendingElimination, null);
 });
 
 test("Constantine may revive a previous day elimination but not a revealed or slashed player", () => {
