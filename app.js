@@ -73,11 +73,11 @@ function updateTimer(){$("timerDisplay").textContent=String(Math.floor(seconds/6
 function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");}
 $("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLanguage();if(game)renderBoard()});
 $("playerCount").addEventListener("change",()=>{const n=Math.max(4,Math.min(35,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
-$("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined)names[Number(e.target.dataset.name)]=e.target.value});
+$("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
 $("roster").addEventListener("change",e=>{if(e.target.dataset.role!==undefined)manualRoles[Number(e.target.dataset.role)]=Number(e.target.value)});
 ["assignment","scenario","teamCount"].forEach(id=>$(id).addEventListener("change",()=>{manualRoles=[];renderRoster()}));
 $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.target.dataset.down;if(up!==undefined&&Number(up)>0){const i=Number(up);[names[i-1],names[i]]=[names[i],names[i-1]];renderRoster()}if(down!==undefined&&Number(down)<names.length-1){const i=Number(down);[names[i+1],names[i]]=[names[i],names[i+1]];renderRoster()}});
-$("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));renderRoster()});
+$("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
 $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{const v=$("nightTarget").value;if(v!=="")eliminate(Number(v),"night");else toast(tr("noElimination"))});
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>announce($("narration").textContent));
