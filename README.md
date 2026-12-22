@@ -12,7 +12,7 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Moderator-controlled night, discussion, and voting phases.
 - Optional night outcome recording, vote tally, tie detection, and elimination.
 - Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
-- Persian/English browser speech synthesis when the device provides a suitable voice; on-screen narration remains available as fallback.
+- Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.
 - Offline PWA shell and local browser storage for names and game state snapshots.
 
 ## Scenario-engine milestone
@@ -33,9 +33,9 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 - Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
 - Classic still uses the simplified two-team winner check.
 - No automatic game restoration after closing/reloading has been verified.
-- Speech quality and availability depend on the browser and installed device voices.
+- The neural narrator requires a first-time model download (~46 MB) and access to the ONNX Runtime Web CDN during initialization. Browser-level audio output still depends on device playback support.
 - CI tests cover the scenario-engine foundation, not full gameplay.
-- A real browser/device playthrough, voice availability check, and full gameplay QA are still pending. Do not treat it as release-ready.
+- Real-device pronunciation, model-cache recovery, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
 
