@@ -61,7 +61,7 @@ function showReveal(){$("revealPanel").classList.remove("hidden");$("boardPanel"
 function revealRole(){const p=game.players[game.revealIndex];$("roleName").textContent=p.role.name;$("roleTeam").textContent=(p.role.team==="secret"||p.role.team==="mafia")?tr("secretTeam"):p.role.team==="independent"?(lang==="fa"?"مستقل":"Independent"):tr("citizen");$("roleDesc").textContent=p.role.desc||p.role.description||"";$("roleInfo").classList.remove("hidden");$("revealBtn").classList.add("hidden");$("nextRevealBtn").classList.remove("hidden")}
 function nextReveal(){game.revealIndex++;if(game.revealIndex<game.players.length){save();showReveal()}else{snapshot();game.phase="night";log(tr("nightStart"));save();showBoard();renderGame()}}
 function showBoard(){$("revealPanel").classList.add("hidden");$("boardPanel").classList.remove("hidden");$("resultPanel").classList.add("hidden");renderBoard()}
-let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorActiveId=0,narratorAudioContext=null,narratorSources=[],narratorNextPlayAt=0;
+let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorSources=[],narratorNextPlayAt=0;
 function setNarration(text){$("narration").textContent=text}
 function narratorStatus(text,progress=null){
  const status=$("voiceStatus");if(status)status.textContent=text;
@@ -87,12 +87,13 @@ function queueNarratorChunk(samples,sampleRate){
 function ensureNarrator(){
  if(narratorWorker)return;
  if(!("Worker"in window)){narratorStatus("مرورگر از موتور گوینده پشتیبانی نمی‌کند.");return}
+ narratorLoading=true;
  narratorWorker=new Worker("./voice-worker.js");
  narratorWorker.onmessage=event=>{
   const message=event.data;
   if(message.type==="cache_status"){
    if(message.cached){narratorLoading=true;narratorStatus("مدل قبلاً دریافت شده؛ در حال آماده‌سازی…",0)}
-   else narratorStatus("برای استفادهٔ آفلاین، یک‌بار مدل گفتار را دریافت کن (حدود ۴۶ مگابایت).");
+   else{narratorLoading=false;narratorStatus("برای استفادهٔ آفلاین، یک‌بار مدل گفتار را دریافت کن (حدود ۴۶ مگابایت).");if(narratorPendingText)prepareNarrator()}
   }else if(message.type==="status"){
    narratorLoading=true;
    const percent=message.progress==null?null:Math.round(message.progress*100);
@@ -107,9 +108,10 @@ function ensureNarrator(){
    narratorLoading=false;narratorStatus("خواندن اعلان تمام شد.",1);
   }else if(message.type==="error"){
    narratorLoading=false;narratorStatus("خطای گوینده: "+message.message);
-   if(narratorPendingText&&"speechSynthesis"in window){
-    const text=narratorPendingText;narratorPendingText="";
-    const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang==="fa"?"fa-IR":"en-US";speechSynthesis.cancel();speechSynthesis.speak(utterance);
+   const fallbackText=narratorPendingText||narratorCurrentText;
+   narratorPendingText="";
+   if(fallbackText&&"speechSynthesis"in window){
+    const utterance=new SpeechSynthesisUtterance(fallbackText);utterance.lang=lang==="fa"?"fa-IR":"en-US";speechSynthesis.cancel();speechSynthesis.speak(utterance);
    }
   }
  };
@@ -124,8 +126,9 @@ function prepareNarrator(){
 }
 function speakNarration(text=$("narration").textContent){
  const clean=String(text||"").trim();if(!clean)return;
+ try{if(!narratorAudioContext)narratorAudioContext=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});if(narratorAudioContext.state==="suspended")narratorAudioContext.resume().catch(()=>{})}catch{}
  ensureNarrator();stopNarratorAudio();
- narratorPendingText=clean;
+ narratorCurrentText=clean;narratorPendingText=clean;
  if(!narratorReady){prepareNarrator();return}
  narratorPendingText="";
  narratorActiveId++;
