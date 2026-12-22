@@ -284,6 +284,63 @@
     };
   }
 
+
+  const PHASE_TRANSITIONS = Object.freeze({
+    reveal: Object.freeze(["night"]),
+    night: Object.freeze(["discussion"]),
+    discussion: Object.freeze(["voting"]),
+    voting: Object.freeze(["night"]),
+    setup: Object.freeze(["reveal"]),
+    finished: Object.freeze([])
+  });
+
+  function validateGameState(state) {
+    if (!state || typeof state !== "object" || Array.isArray(state)) return { ok: false, error: "Game state must be an object." };
+    if (!Object.prototype.hasOwnProperty.call(PHASE_TRANSITIONS, state.phase)) return { ok: false, error: "Unknown game phase." };
+    if (!["classic", "godfather", "zodiac"].includes(state.scenario)) return { ok: false, error: "Unknown scenario." };
+    if (!Array.isArray(state.players) || state.players.length < 5 || state.players.length > 59) return { ok: false, error: "Player count must be between 5 and 59." };
+    if (!Number.isInteger(state.round) || state.round < 1) return { ok: false, error: "Round must be a positive integer." };
+    if (!Array.isArray(state.log)) return { ok: false, error: "Game log must be an array." };
+    const ids = new Set();
+    const seats = new Set();
+    for (const player of state.players) {
+      if (!player || typeof player.id !== "string" || !player.id || typeof player.name !== "string" ||
+          !Number.isInteger(player.seat) || player.seat < 1 || player.seat > state.players.length ||
+          typeof player.alive !== "boolean" || !player.role || typeof player.role !== "object" ||
+          typeof player.role.team !== "string" || !player.role.team) {
+        return { ok: false, error: "A player record is invalid." };
+      }
+      if (ids.has(player.id) || seats.has(player.seat)) return { ok: false, error: "Player IDs and seats must be unique." };
+      ids.add(player.id);
+      seats.add(player.seat);
+    }
+    if (state.phase === "reveal" && (!Number.isInteger(state.revealIndex) || state.revealIndex < 0 || state.revealIndex > state.players.length)) {
+      return { ok: false, error: "Role reveal position is invalid." };
+    }
+    return { ok: true };
+  }
+
+  function transitionPhase(state, targetPhase) {
+    const validation = validateGameState(state);
+    if (!validation.ok) return { ok: false, error: validation.error };
+    const allowed = PHASE_TRANSITIONS[state.phase] || [];
+    if (!allowed.includes(targetPhase)) return { ok: false, error: "Phase transition is not allowed: " + state.phase + " -> " + targetPhase };
+    if (state.phase === "reveal" && targetPhase === "night" && state.revealIndex !== state.players.length) {
+      return { ok: false, error: "Every player must complete private role reveal first." };
+    }
+    if (state.phase === "night" && targetPhase === "discussion" && state.scenario === "godfather" && state.nightResolved !== true) {
+      return { ok: false, error: "Godfather night actions must be resolved before day." };
+    }
+    const next = JSON.parse(JSON.stringify(state));
+    next.phase = targetPhase;
+    if (state.phase === "voting" && targetPhase === "night") {
+      next.round += 1;
+      next.nightResolved = false;
+      next.players.forEach(player => { player.vote = null; });
+    }
+    return { ok: true, state: next };
+  }
+
   root.MiniMafiaEngine = Object.freeze({
     getScenario,
     buildDeck,
@@ -291,6 +348,9 @@
     countFactions,
     evaluateGodfatherWinner,
     evaluateZodiacWinner,
-    resolveGodfatherNight
+    resolveGodfatherNight,
+    PHASE_TRANSITIONS,
+    validateGameState,
+    transitionPhase
   });
 })(typeof window !== "undefined" ? window : globalThis);

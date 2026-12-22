@@ -244,3 +244,55 @@ test("Zodiac chaos outcomes use the explicit final choice", () => {
   assert.equal(engine.evaluateZodiacWinner(mixed, "mafia"), "mafia");
   assert.equal(engine.evaluateZodiacWinner(mixed, "zodiac"), "zodiac");
 });
+
+function phaseGame(phase, revealIndex = 5, scenario = "classic") {
+  return {
+    scenario, phase, revealIndex, round: 1, nightResolved: false, log: [],
+    players: Array.from({ length: 5 }, (_, i) => ({
+      id: "p" + (i + 1), name: "Player " + (i + 1), seat: i + 1,
+      role: { name: "Citizen", team: "town" }, alive: true, vote: i === 0 ? 2 : null
+    }))
+  };
+}
+
+test("state machine requires all private reveals before night", () => {
+  const incomplete = phaseGame("reveal", 4);
+  const blocked = engine.transitionPhase(incomplete, "night");
+  assert.equal(blocked.ok, false);
+  assert.equal(incomplete.phase, "reveal");
+  const ready = phaseGame("reveal", 5);
+  const moved = engine.transitionPhase(ready, "night");
+  assert.equal(moved.ok, true);
+  assert.equal(moved.state.phase, "night");
+  assert.equal(ready.phase, "reveal");
+});
+
+test("Godfather night cannot advance before actions are resolved", () => {
+  const state = phaseGame("night", 5, "godfather");
+  assert.equal(engine.transitionPhase(state, "discussion").ok, false);
+  state.nightResolved = true;
+  const moved = engine.transitionPhase(state, "discussion");
+  assert.equal(moved.ok, true);
+  assert.equal(moved.state.phase, "discussion");
+});
+
+test("phase graph rejects skipped stages", () => {
+  const state = phaseGame("discussion");
+  assert.equal(engine.transitionPhase(state, "night").ok, false);
+  assert.equal(engine.transitionPhase(state, "voting").ok, true);
+});
+
+test("voting to the next night increments round and clears votes", () => {
+  const state = phaseGame("voting");
+  const moved = engine.transitionPhase(state, "night");
+  assert.equal(moved.ok, true);
+  assert.equal(moved.state.round, 2);
+  assert.ok(moved.state.players.every(player => player.vote === null));
+  assert.equal(state.round, 1);
+  assert.equal(state.players[0].vote, 2);
+});
+
+test("game-over is terminal", () => {
+  const state = phaseGame("finished");
+  assert.equal(engine.transitionPhase(state, "night").ok, false);
+});

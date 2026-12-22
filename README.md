@@ -9,7 +9,7 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Godfather, Zodiac, and Classic setup presets; Godfather uses a fixed role composition and Zodiac has a draft 10–15 player three-faction deck.
 - Random role distribution and manual per-player role-slot assignment.
 - Pass-and-play private role reveal.
-- Moderator-controlled night, discussion, and voting phases.
+- Moderator-controlled night, discussion, and voting phases, now routed through a validated phase-transition state machine.
 - Optional night outcome recording, vote tally, tie detection, and elimination.
 - Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
 - Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.
@@ -36,7 +36,7 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 - Classic still uses the simplified two-team winner check.
 - Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.
 - The neural narrator requires a first-time model download (~46 MB) and access to the ONNX Runtime Web CDN during initialization. Browser-level audio output still depends on device playback support.
-- CI tests cover the scenario-engine foundation and browser-persistence module, not full gameplay.
+- CI tests cover the scenario-engine foundation, phase-state transitions, and browser-persistence module, not full end-to-end gameplay.
 - Real-device pronunciation, model-cache recovery, and full gameplay QA are still pending. Do not treat it as release-ready.
 
 ## Run locally
