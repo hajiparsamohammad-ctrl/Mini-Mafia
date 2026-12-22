@@ -574,12 +574,12 @@ try{
   restoredUndoStack=Array.isArray(restored.payload.undoStack)?restored.payload.undoStack:[];
   restoreTimerSnapshot=restored.payload.timer||null;
  }else savedGame=JSON.parse(localStorage.getItem("mini_mafia_game_v2")||"null");
- if(savedGame&&window.MiniMafiaPersistence.validateGame(savedGame).ok&&["reveal","night","discussion","nomination","defense","voting","finished"].includes(savedGame.phase)){
+ if(savedGame&&window.MiniMafiaPersistence.validateGame(savedGame).ok&&["reveal","night","discussion","nomination","defense","voting","last_move","finished"].includes(savedGame.phase)){
   if(savedGame.phase==="voting"&&!Array.isArray(savedGame.dayCandidates)){savedGame.dayCandidates=savedGame.players.filter(p=>p.alive).map(p=>p.id);savedGame.voteRecords={};savedGame.voteRound="initial";savedGame.dayResultResolved=false}
   if(!Array.isArray(savedGame.dayCandidates))savedGame.dayCandidates=[];
   if(!savedGame.voteRecords)savedGame.voteRecords={};
   savedGameCandidate=savedGame;
-  $("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":savedGame.phase==="nomination"?"نامزدگیری":savedGame.phase==="defense"?"دفاعیه":"رأی‌گیری");
+  $("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":savedGame.phase==="nomination"?"نامزدگیری":savedGame.phase==="defense"?"دفاعیه":savedGame.phase==="last_move"?"کارت حرکت آخر":"رأی‌گیری");
   $("resumeCard").classList.remove("hidden");
  }
 }catch(error){console.warn("Saved game recovery failed validation:",error)}
