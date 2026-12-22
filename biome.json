@@ -1,0 +1,72 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": false
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineEnding": "lf"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"useHookAtTopLevel": "off"
+			},
+			"nursery": {
+				"noInvalidFetchOptions": "warn",
+				"noInvalidRemoveEventListener": "warn",
+				"noLateCurrentTargetAccess": "warn",
+				"noMissingThrow": "warn",
+				"noObjectLiteralComparison": "warn",
+				"noTestGlobals": "warn",
+				"useExpectEqualityMatcher": "warn",
+				"useExpectToHaveLength": "warn",
+				"useGlobalRegexInMatchAll": "warn",
+				"useGlobalRegexInReplaceAll": "warn",
+				"usePackageJsonValidLicense": "warn"
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"src/gui/emojiPicker/shared-emojis.json",
+				"src/gui/emojiPicker/de-names.json",
+				"tests/fixtures/audio-memory-reference-v1.json"
+			],
+			"formatter": { "enabled": false }
+		},
+		{
+			"includes": ["tests/golden/**"],
+			"formatter": {
+				"enabled": false
+			}
+		}
+	]
+}
