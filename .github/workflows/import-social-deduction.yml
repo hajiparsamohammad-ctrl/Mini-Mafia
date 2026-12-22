@@ -1,0 +1,86 @@
+name: Import Social Deduction Game base
+
+on:
+  push:
+    branches:
+      - experiment/social-deduction-game
+
+permissions:
+  contents: write
+
+concurrency:
+  group: social-deduction-import
+  cancel-in-progress: false
+
+jobs:
+  import-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Mini-Mafia experiment branch
+        uses: actions/checkout@v6
+        with:
+          ref: experiment/social-deduction-game
+          fetch-depth: 0
+
+      - name: Checkout upstream source at reviewed release commit
+        uses: actions/checkout@v6
+        with:
+          repository: Jens-3/SocialDeductionGame
+          ref: 95a1e2375ab1e1ecd1c8ef3912812edd3242577d
+          path: upstream
+          persist-credentials: false
+
+      - name: Replace experimental branch contents with upstream source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/social-deduction-source
+          cp -a upstream/. /tmp/social-deduction-source/
+          rm -rf /tmp/social-deduction-source/.git
+          rm -rf upstream
+          rsync -a --delete \
+            --exclude='/.git/' \
+            --exclude='/.github/workflows/import-social-deduction.yml' \
+            /tmp/social-deduction-source/ ./
+          rm -rf /tmp/social-deduction-source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "^26.13.1"
+          cache: pnpm
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run upstream quality checks and tests
+        run: pnpm run check
+
+      - name: Build web/PWA application
+        run: pnpm run build
+
+      - name: Upload verified web build
+        uses: actions/upload-artifact@v6
+        with:
+          name: social-deduction-game-web-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit imported source to experiment branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to import."
+            exit 0
+          fi
+          git commit -m "Import Social Deduction Game 1.1.0 as experimental base"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
