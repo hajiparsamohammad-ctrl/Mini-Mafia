@@ -373,7 +373,7 @@
 
   const LAST_MOVE_CARDS = Object.freeze([
     Object.freeze({ id:"identity_disclosure", fa:"افشای هویت", en:"Identity Reveal", faDescription:"نقش بازیکن خارج‌شده برای همه اعلام می‌شود.", enDescription:"Publicly reveal the eliminated player's role.", action:"none" }),
-    Object.freeze({ id:"silence_sheep", fa:"سکوت بره‌ها", en:"Silence of the Lambs", faDescription:"دو بازیکن زنده برای روز بعد در وضعیت سکوت قرار می‌گیرند؛ اجرای آن با گرداننده است.", enDescription:"Two living players are marked as silenced for the next day; the moderator enforces this.", action:"two_targets" }),
+    Object.freeze({ id:"silence_sheep", fa:"سکوت بره‌ها", en:"Silence of the Lambs", faDescription:"دو بازیکن زنده برای روز بعد ساکت می‌شوند و سامانه آن‌ها را از صف نوبت صحبت عبور می‌دهد.", enDescription:"Two living players are silenced for the next day and are automatically skipped in the speaking queue.", action:"two_targets" }),
     Object.freeze({ id:"handcuff", fa:"دستبند", en:"Handcuff", faDescription:"توانایی شبانهٔ یک بازیکن برای شب بعد مسدود می‌شود.", enDescription:"Block one living player's night ability for the next night.", action:"one_target" }),
     Object.freeze({ id:"face_change", fa:"تغییر چهره", en:"Face Change", faDescription:"نقش و وضعیت توانایی‌های بازیکن خارج‌شده با یک بازیکن زنده جابه‌جا می‌شود.", enDescription:"Swap the eliminated player's role and ability state with one living player.", action:"one_target" }),
     Object.freeze({ id:"beautiful_mind", fa:"ذهن زیبا", en:"Beautiful Mind", faDescription:"نقش دقیق یک بازیکن زنده را حدس بزن؛ با حدس درست، بازیکن خارج‌شده بازمی‌گردد.", enDescription:"Guess a living player's exact role; a correct guess returns the eliminated player.", action:"guess_role" })
