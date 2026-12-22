@@ -60,6 +60,16 @@ jobs:
       - name: Sync Capacitor Android project required by license checks
         run: pnpm run android:sync
 
+      - name: Set up Java for Android dependency license audit
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Prepare offline Gradle and Maven license caches
+        run: pnpm licenses:update
+
       - name: Run upstream quality checks and tests
         run: pnpm run check
 
