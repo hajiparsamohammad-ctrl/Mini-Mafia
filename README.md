@@ -6,6 +6,7 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 
 - Persian-first interface with RTL layout and an English toggle.
 - Game setup for 5–59 players, editable names, and seat reordering.
+- Setup includes a data-driven scenario guide with role teams, descriptions, recommended player count, night order, and rules notes.
 - Godfather, Zodiac, and Classic setup presets; Godfather uses a fixed role composition and Zodiac has a draft 10–15 player three-faction deck.
 - Random role distribution and manual per-player role-slot assignment.
 - Pass-and-play private role reveal.

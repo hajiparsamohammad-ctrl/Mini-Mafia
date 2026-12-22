@@ -24,6 +24,28 @@ function rolePool(scenario,n,teamCount){
  for(let i=teamCount;i<n;i++)roles.push({name:town[(i-teamCount)%town.length],team:"town",desc:"عضو تیم شهروندان؛ با گفت‌وگو و رأی‌گیری به کشف تیم مخفی کمک کن."});
  return roles;
 }
+function renderScenarioGuide(){
+ const panel=$("scenarioGuide");if(!panel)return;
+ const scenario=window.MiniMafiaEngine?.getScenario($("scenario").value);
+ if(!scenario){panel.innerHTML='<p class="fineprint">'+(lang==="fa"?"راهنمای این سناریو هنوز آماده نیست.":"A guide for this scenario is not available yet.")+'</p>';return}
+ const fa=lang==="fa";
+ const teamLabel=team=>({town:fa?"شهروندان":"Town",mafia:fa?"مافیا":"Mafia",secret:fa?"تیم مخفی":"Secret team",independent:fa?"مستقل":"Independent"}[team]||team);
+ const teamClass=team=>["town","mafia","secret","independent"].includes(team)?team:"other";
+ const roleCards=(scenario.roles||[]).map(role=>
+  '<article class="guide-role"><div class="guide-role-head"><strong>'+esc(role.name)+'</strong><span class="guide-team '+teamClass(role.team)+'">'+esc(teamLabel(role.team))+'</span></div><p>'+esc(role.description||"")+'</p></article>'
+ ).join("");
+ const order=(window.MiniMafiaEngine.getNightOrder(scenario.id,1)||[]).map(step=>
+  '<li><span>'+esc(step.label)+'</span></li>'
+ ).join("");
+ const notes=(scenario.notes||[]).map(note=>'<li>'+esc(note)+'</li>').join("");
+ const max=scenario.maxPlayers||59;
+ panel.innerHTML=
+  '<div class="guide-head"><div><p class="eyebrow">'+(fa?"راهنمای سناریو":"SCENARIO GUIDE")+'</p><h3>'+esc(scenario.name)+'</h3></div><span class="guide-range">'+(fa?"حداقل ":"Min ")+scenario.minPlayers+' · '+(fa?"پیشنهادی ":"Recommended ")+(scenario.recommendedPlayers||"—")+'</span></div>'+
+  '<div class="guide-grid"><section><h4>'+(fa?"نقش‌ها و تیم‌ها":"Roles and teams")+'</h4><div class="guide-roles">'+roleCards+'</div></section>'+
+  '<section><h4>'+(fa?"ترتیب شب اول":"Night order")+'</h4><ol class="guide-order">'+order+'</ol>'+
+  (notes?'<h4 class="guide-notes-title">'+(fa?"یادداشت‌ها":"Notes")+'</h4><ul class="guide-notes">'+notes+'</ul>':"")+'</section></div>'+
+  '<p class="fineprint">'+(fa?"ظرفیت این سناریو: ":"Player range: ")+scenario.minPlayers+"–"+max+'</p>';
+}
 function renderRoster(){
  const scenarioId=$("scenario").value;
  const minPlayers=scenarioId==="godfather"?11:scenarioId==="zodiac"?10:5;
@@ -606,7 +628,13 @@ $("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLangu
 $("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
 $("roster").addEventListener("change",e=>{if(e.target.dataset.role!==undefined)manualRoles[Number(e.target.dataset.role)]=Number(e.target.value)});
-["assignment","scenario","teamCount"].forEach(id=>$(id).addEventListener("change",()=>{manualRoles=[];renderRoster()}));
+["assignment","scenario","teamCount"].forEach(id=>$(id).addEventListener("change",()=>{manualRoles=[];renderRoster();if(id==="scenario"&&!$("scenarioGuide").classList.contains("hidden"))renderScenarioGuide()}));
+$("scenarioGuideToggle").addEventListener("click",()=>{
+ const panel=$("scenarioGuide"),open=panel.classList.contains("hidden");
+ panel.classList.toggle("hidden",!open);
+ $("scenarioGuideToggle").setAttribute("aria-expanded",String(open));
+ if(open)renderScenarioGuide();
+});
 $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.target.dataset.down;if(up!==undefined&&Number(up)>0){const i=Number(up);[names[i-1],names[i]]=[names[i],names[i-1]];renderRoster()}if(down!==undefined&&Number(down)<names.length-1){const i=Number(down);[names[i+1],names[i]]=[names[i],names[i+1]];renderRoster()}});
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);

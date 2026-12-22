@@ -23,6 +23,10 @@
 <label id="teamCountField" class="field"><span data-i18n="teamCount">تعداد اعضای تیم مخفی</span><input id="teamCount" type="number" min="1" max="58" value="3"></label>
 <label class="field"><span data-i18n="assignment">روش توزیع نقش</span><select id="assignment"><option value="random">تصادفی</option><option value="manual">دستی</option></select></label>
 </div>
+<div class="scenario-guide-wrap">
+ <button id="scenarioGuideToggle" class="btn quiet" type="button" aria-expanded="false">راهنمای سناریو و نقش‌ها</button>
+ <section id="scenarioGuide" class="scenario-guide hidden" aria-live="polite"></section>
+</div>
 <div class="roster-head"><div><h3 data-i18n="players">بازیکنان و ترتیب صندلی</h3><p class="muted" data-i18n="rosterHint">نام‌ها را وارد کن؛ با دکمه‌های کنار هر نفر ترتیب را تغییر بده.</p></div><span id="playerCounter" class="count">۱۱ / ۵۹</span></div>
 <div id="roster" class="roster-grid"></div>
 <div class="actions"><button id="resetNames" class="btn quiet" data-i18n="reset">بازنشانی نام‌ها</button><button id="startGame" class="btn primary" data-i18n="start">ساخت بازی و توزیع نقش‌ها ←</button></div>

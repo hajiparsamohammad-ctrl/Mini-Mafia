@@ -334,3 +334,24 @@ body:before{
 .private-investigation-result{margin-top:12px;padding:14px;border:1px solid #526b86;border-radius:12px;background:#111e2c;color:#e5edf7}
 .private-investigation-result .fineprint{margin:8px 0 0;color:#a8bed1}
 
+
+.scenario-guide-wrap{margin-top:14px}
+.scenario-guide{margin-top:12px;padding:18px;border:1px solid #28464e;border-radius:18px;background:linear-gradient(145deg,#0d1920,#0a1117);box-shadow:0 12px 28px #0003}
+.guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.guide-head h3{margin:3px 0 0;color:#e8ffff;font-size:19px}
+.guide-range{padding:7px 10px;border:1px solid #31535a;border-radius:9px;color:#a5d7d8;font-size:12px;white-space:nowrap}
+.guide-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:18px}
+.guide-grid h4{margin:0 0 10px;color:#a9d9d9;font-size:13px}
+.guide-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.guide-role{padding:12px;border:1px solid #203a42;border-radius:12px;background:#101d24;min-width:0}
+.guide-role-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.guide-role-head strong{color:#f0fbfb;font-size:13px}
+.guide-team{padding:3px 7px;border-radius:7px;font-size:10px;white-space:nowrap}
+.guide-team.town{background:#12392f;color:#9cf1cc}
+.guide-team.mafia,.guide-team.secret{background:#3a2027;color:#ffb2bb}
+.guide-team.independent{background:#30284b;color:#d6c1ff}
+.guide-role p{margin:8px 0 0;color:#a8b8be;font-size:12px;line-height:1.7}
+.guide-order,.guide-notes{margin:0;padding-inline-start:20px;color:#d2e1e4;font-size:12px;line-height:1.9}
+.guide-notes-title{margin-top:16px!important}
+@media(max-width:720px){.guide-grid{grid-template-columns:1fr}.guide-roles{grid-template-columns:1fr}.guide-head{flex-direction:column}.guide-range{white-space:normal}}
+
