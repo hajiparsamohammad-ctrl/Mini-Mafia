@@ -21,13 +21,14 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Godfather role deck is now used by setup and private role reveal; the team-size field is hidden for this fixed composition.
 - Added role metadata, faction labels, ability-use limits, and first-night / regular-night ordering.
 - Added moderator entry for Nostradamus's first-night alignment and faction-aware winner evaluation.
-- Added automated Node tests for the deck, night order, faction counts, and alignment-aware winner checks.
+- Added an abstract night-resolution function for team choices, blocking, protection, special role checks, recruitment, information reports, and revival.
+- Added automated Node tests for the deck, night order, faction counts, alignment-aware winner checks, and key night-resolution cases.
 
 This is a rules-engine foundation, not yet a complete interactive implementation. The current UI still uses its older demonstration role assignment and does not yet execute the new role actions.
 
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- Godfather's full role-by-role action queue and action resolution are not yet wired into the moderator UI; some role interactions still require rule-level verification.
+- The Godfather night-resolution engine is implemented and tested as a pure module, but the moderator UI does not yet collect and submit each role's action; some edge-case interactions still require rule-level verification.
 - Zodiac role deck, action queue, independent-faction interactions, and endgame rules are not implemented.
 - The Godfather UI now uses the new faction-aware winner evaluator; Zodiac and Classic still use the earlier simplified check.
 - No automatic game restoration after closing/reloading has been verified.
