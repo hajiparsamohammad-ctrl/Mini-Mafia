@@ -1,27 +1,40 @@
-# Scenario implementation status
+# سناریوهای Mini Mafia
 
-## Current UI presets
+## پدرخوانده — مبنای نسخهٔ ۱۱ نفره
 
-The setup screen currently offers three labels:
+این پروژه برای پیاده‌سازی سناریوی پدرخوانده از یک ترکیب مشخص ۱۱ نفره استفاده می‌کند:
 
-- Godfather (پدرخوانده)
-- Zodiac (زودیاک)
-- Classic (کلاسیک)
+- مافیا: پدرخوانده، ساول گودمن، ماتادور
+- شهروند: دکتر واتسون، لئون حرفه‌ای، همشهری کین، کنستانتین، سه شهروند ساده
+- مستقل: نوستراداموس
 
-These presets currently provide simplified role-name pools for demonstration and role assignment. They are not yet complete or verified rule implementations.
+ترتیب شب معارفه: نوستراداموس (فقط شب اول)، سپس تیم مافیا، دکتر واتسون، لئون، همشهری کین و کنستانتین.
 
-## Current role assignment
+در هر شب، انتخاب تیم مافیا میان اقدام عادی تیم، قابلیت ویژهٔ پدرخوانده یا خرید ساول باید انحصاری باشد. ماتادور نیز در گروه اقدام مافیا مدیریت می‌شود.
 
-- The moderator chooses the number of hidden-team slots.
-- Remaining slots are filled with town roles.
-- Random mode shuffles the role deck.
-- Manual mode lets the moderator assign each unique role slot to one player; duplicate slot selections are rejected.
+### پیاده‌سازی فعلی در این مرحله
 
-## Not implemented yet
+- تعریف داده‌محور نقش‌ها، گروه‌ها، توانایی‌ها و محدودیت استفاده در `scenario-engine.js`.
+- تعریف ترتیب بیدارباش شب اول و شب‌های بعد.
+- تولید دک برای ۸ تا ۳۵ نفر با حفظ نقش‌های ویژه و تنظیم تعداد شهروندان ساده.
+- تفکیک گروه مستقل از شهروند و مافیا در شمارش گروه‌ها.
+- آزمون خودکار برای ترکیب نقش‌ها، ترتیب شب و شمارش گروه‌ها.
 
-- Full scenario-specific night action ordering and resolution.
-- Role ability validation, blocking, protection interactions, and edge cases.
-- Complete multi-faction Zodiac win conditions and alliance transitions.
-- Scenario-specific balancing across every supported player count.
+### مواردی که هنوز نباید کامل‌شده فرض شوند
 
-Until those items are implemented against a single, documented ruleset and tested, the app must describe these presets as setup templates rather than complete scenario engines.
+- اجرای تعاملی تک‌تک توانایی‌ها در رابط بازی.
+- تمام جزئیات تعامل‌های خاص و استثناها.
+- انتخاب هم‌پیمانی نوستراداموس در رابط کاربری و اثر نهایی آن در همهٔ حالت‌های پایان.
+- تأیید نهایی قوانین با نسخهٔ داخل Mafia Plus؛ منابع عمومی در برخی جزئیات اختلاف دارند.
+
+## زودیاک
+
+هنوز در مرحلهٔ تثبیت نسخهٔ مرجع است. تا پیش از تثبیت نقش‌ها، ترتیب شب، محدودیت‌ها و شرط‌های برد، از ادغام قوانین چند نسخه خودداری می‌شود.
+
+## منابع مبنای بررسی
+
+- ترکیب و ترتیب پدرخوانده: WhiteShow — https://whiteshow.online/scenarios/godfather
+- نکات تکمیلی نقش‌ها و استثناها: اپ مافیا — https://mafia.farid.one/scenario-pedar-khande
+- فهرست قابلیت‌های مورد انتظار گرداننده: Google Play — https://play.google.com/store/apps/details?id=ir.adrianet.mafiaplus
+
+این مستند، نسخهٔ مرجع انتخاب‌شده برای پیاده‌سازی است؛ در صورت تفاوت قوانین داخل نسخهٔ موردنظر کاربر، همان نسخه باید به‌عنوان پروفایل جداگانه اضافه شود.
