@@ -164,7 +164,7 @@ function speakNarration(text=$("narration").textContent){
 }
 function announce(text){setNarration(text);speakNarration(text)}
 function renderBoard(){
- const isNight=game.phase==="night",isDayFlow=["nomination","defense"].includes(game.phase),isLastMove=game.phase==="last_move";
+ const isNight=game.phase==="night",isDiscussion=game.phase==="discussion",isDayFlow=["nomination","defense"].includes(game.phase),isLastMove=game.phase==="last_move";
  const phaseName=game.phase==="night"?"night":game.phase==="discussion"?"discussion":game.phase==="nomination"?"nomination":game.phase==="defense"?"defense":isLastMove?(lang==="fa"?"کارت حرکت آخر":"Last move"):"voting";
  $("phaseLabel").textContent=tr(game.phase==="night"?"night":game.phase==="discussion"?"discussion":game.phase==="nomination"?"nomination":game.phase==="defense"?"defense":game.phase==="voting"?"voting":"day");
  if(isLastMove)$("phaseLabel").textContent=phaseName;
@@ -175,6 +175,7 @@ function renderBoard(){
  $("nightActionsPanel").classList.toggle("hidden",!isNight||game.scenario!=="godfather"||game.nightResolved);
  $("votingPanel").classList.toggle("hidden",game.phase!=="voting");
  $("dayActionsPanel").classList.toggle("hidden",!isDayFlow);
+ $("speakerPanel").classList.toggle("hidden",!isDiscussion);
  $("lastMovePanel").classList.toggle("hidden",!isLastMove);
  $("nextPhaseBtn").classList.toggle("hidden",isDayFlow||isLastMove);
  const nostradamusPanel=$("nostradamusPanel");
@@ -190,7 +191,7 @@ function renderBoard(){
  else setNarration(tr("voteStart"));
  const target=$("nightTarget");
  target.innerHTML='<option value="">'+tr("noElimination")+'</option>'+game.players.filter(p=>p.alive).map(p=>'<option value="'+game.players.indexOf(p)+'">'+esc(p.name)+'</option>').join("");
- renderDayActions();renderLastMove();renderStatus();renderLog();
+ renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
  if(game.phase==="voting")renderVotes();
  renderGame();
 }
@@ -246,6 +247,49 @@ function applyLastMove(action){
  const winner=checkWinner();
  if(winner){game.winner=winner;showWinner();return}
  log(lang==="fa"?"شب بعد آغاز شد.":"The next night begins.");
+ save();renderBoard();
+}
+function renderSpeakerPanel(){
+ const panel=$("speakerPanel");if(!panel)return;
+ if(game.phase!=="discussion"){panel.classList.add("hidden");return}
+ if(!Array.isArray(game.speakerOrder)||game.speakerOrderRound!==game.round){
+  game.speakerOrder=game.players.filter(p=>p.alive).sort((a,b)=>a.seat-b.seat).map(p=>p.id);
+  game.speakerOrderRound=game.round;game.speakerIndex=-1;game.speakerSkippedIds=[];
+  save();
+ }
+ const order=game.speakerOrder,index=Number.isInteger(game.speakerIndex)?game.speakerIndex:-1;
+ const currentId=index>=0&&index<order.length?order[index]:null;
+ const current=game.players.find(p=>p.id===currentId);
+ const done=index>=order.length;
+ const chips=order.map((id,i)=>{
+  const p=game.players.find(x=>x.id===id);if(!p)return "";
+  const skipped=(game.speakerSkippedIds||[]).includes(id);
+  const silenced=p.alive&&Number.isInteger(p.silencedUntilRound)&&p.silencedUntilRound>=game.round;
+  const state=i===index?"current":i<index?(skipped?"silenced":"completed"):(silenced?"silenced":"waiting");
+  const label=state==="current"?(lang==="fa"?"در حال صحبت":"Speaking"):state==="completed"?(lang==="fa"?"انجام شد":"Done"):state==="silenced"?(lang==="fa"?"سکوت":"Silenced"):(lang==="fa"?"در صف":"Queued");
+  return '<span class="speaker-chip '+state+'"><b>'+p.seat+'</b><span>'+esc(p.name)+'</span><small>'+label+'</small></span>';
+ }).join("");
+ panel.classList.remove("hidden");
+ panel.innerHTML='<h3>'+(lang==="fa"?"ترتیب صحبت روز":"Day speaking order")+'</h3>'+
+  '<p class="speaker-current">'+(current?(lang==="fa"?"نوبت صحبت: ":"Current speaker: ")+esc(current.name):done?(lang==="fa"?"همهٔ نوبت‌های مجاز تمام شده‌اند.":"All eligible speaking turns are complete."):(lang==="fa"?"برای آغاز، نوبت بعدی را بزن.":"Press next to begin the speaking order."))+'</p>'+
+  '<div class="speaker-queue">'+chips+'</div>'+
+  '<div class="speaker-actions"><span class="fineprint">'+(lang==="fa"?"بازیکنان ساکت‌شده خودکار از صف عبور داده می‌شوند.":"Silenced players are automatically skipped.")+'</span>'+
+  '<button id="nextSpeakerBtn" class="btn primary" '+(done?"disabled":"")+'>'+(done?(lang==="fa"?"گفت‌وگو تکمیل شد":"Discussion complete"):index<0?(lang==="fa"?"شروع نوبت صحبت":"Start speaking"): (lang==="fa"?"نفر بعدی":"Next speaker"))+'</button></div>';
+}
+function advanceDiscussionSpeaker(){
+ if(game.phase!=="discussion")return;
+ const result=window.MiniMafiaEngine.advanceSpeaker(game);
+ if(!result.ok){toast(result.error);return}
+ if(result.done&&result.state.speakerIndex===game.speakerIndex){toast(lang==="fa"?"نوبت‌های صحبت قبلاً تمام شده‌اند.":"Speaking turns are already complete.");return}
+ snapshot();game=result.state;
+ result.skippedIds.forEach(id=>{
+  const p=game.players.find(x=>x.id===id);
+  if(p)log(lang==="fa"?p.name+" به‌دلیل سکوت از نوبت صحبت عبور داده شد.":p.name+" was skipped because of silence.");
+ });
+ if(result.currentSpeakerId){
+  const p=game.players.find(x=>x.id===result.currentSpeakerId);
+  log(lang==="fa"?"نوبت صحبت "+p.name+" آغاز شد.":p.name+" begins speaking.");
+ }else log(lang==="fa"?"تمام نوبت‌های مجاز صحبت انجام شد.":"All eligible speaking turns are complete.");
  save();renderBoard();
 }
 function renderDayActions(){
@@ -411,6 +455,9 @@ function resolveNightActions(){
 }
 function changePhase(){
  const current=game.phase;
+ if(current==="discussion"&&Array.isArray(game.speakerOrder)&&game.speakerOrderRound===game.round&&game.speakerIndex<game.speakerOrder.length){
+  toast(lang==="fa"?"ابتدا نوبت صحبت همهٔ بازیکنان مجاز را کامل کن.":"Complete all eligible speaking turns first.");return;
+ }
  if(current==="night"&&game.scenario==="godfather"&&!game.nightResolved){toast(lang==="fa"?"ابتدا اقدامات شب را پردازش کن.":"Resolve night actions first.");return}
  if(current==="night"&&game.scenario==="godfather"&&game.round===1&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")&&game.nostradamusAlignment===null){
   const alignment=$("nostradamusAlignment")?.value||"";
@@ -546,6 +593,7 @@ $("dayActionsPanel").addEventListener("click",e=>{
   save();renderBoard();
  }
 });
+$("speakerPanel").addEventListener("click",e=>{if(e.target.closest("#nextSpeakerBtn"))advanceDiscussionSpeaker()});
 $("finishWithoutElimination").addEventListener("click",finishWithoutElimination);
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>speakNarration());$("voicePrepareBtn").addEventListener("click",prepareNarrator);$("voiceStopBtn").addEventListener("click",stopNarratorAudio);$("narratorVoice").addEventListener("change",()=>{const labels={voa_man:"صدای مردانه",parisa:"پریسا",mana:"مانا"};narratorStatus("صدای انتخاب‌شده: "+(labels[$("narratorVoice").value]||$("narratorVoice").value))});
 $("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;save();updateTimer()});

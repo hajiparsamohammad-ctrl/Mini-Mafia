@@ -397,6 +397,17 @@
     if (state.voteRecords !== undefined && (!state.voteRecords || typeof state.voteRecords !== "object" || Array.isArray(state.voteRecords))) {
       return { ok: false, error: "Vote records are invalid." };
     }
+    if (state.speakerOrder !== undefined) {
+      if (!Array.isArray(state.speakerOrder) || new Set(state.speakerOrder).size !== state.speakerOrder.length ||
+          state.speakerOrder.some(id => !ids.has(id)) ||
+          !Number.isInteger(state.speakerIndex) || state.speakerIndex < -1 || state.speakerIndex > state.speakerOrder.length ||
+          !Number.isInteger(state.speakerOrderRound) || state.speakerOrderRound < 1 ||
+          state.speakerSkippedIds !== undefined && (!Array.isArray(state.speakerSkippedIds) ||
+            new Set(state.speakerSkippedIds).size !== state.speakerSkippedIds.length ||
+            state.speakerSkippedIds.some(id => !state.speakerOrder.includes(id)))) {
+        return { ok: false, error: "Speaking order state is invalid." };
+      }
+    }
     if (state.phase === "last_move") {
       const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
       const restoredByBeautifulMind = pending && pending.alive && state.lastMoveResolved === true && state.lastMoveCardId === "beautiful_mind";
@@ -418,6 +429,11 @@
     if (state.phase === "night" && targetPhase === "discussion" && state.scenario === "godfather" && state.nightResolved !== true) {
       return { ok: false, error: "Godfather night actions must be resolved before day." };
     }
+    if (state.phase === "discussion" && targetPhase === "nomination" &&
+        Array.isArray(state.speakerOrder) && state.speakerOrderRound === state.round &&
+        state.speakerIndex < state.speakerOrder.length) {
+      return { ok: false, error: "Every eligible player must receive a speaking turn before nominations." };
+    }
     if (state.phase === "nomination" && targetPhase === "defense" && !(state.dayCandidates || []).length) {
       return { ok: false, error: "At least one living player must be nominated." };
     }
@@ -438,6 +454,11 @@
     if (state.phase === "night" && targetPhase === "discussion") {
       next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
       next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
+      next.speakerOrder = next.players.filter(player => player.alive)
+        .sort((a, b) => a.seat - b.seat).map(player => player.id);
+      next.speakerOrderRound = next.round;
+      next.speakerIndex = -1;
+      next.speakerSkippedIds = [];
     }
     if (state.phase === "discussion" && targetPhase === "nomination") {
       next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
@@ -452,8 +473,39 @@
       next.dayCandidates=[];next.defenseIndex=0;next.revoteCandidates=null;
       next.voteRecords={};next.voteRound="initial";next.dayResultResolved=false;
       next.pendingLastMovePlayerId=null;next.lastMoveCardId=null;next.lastMoveResolved=false;
+      delete next.speakerOrder;delete next.speakerOrderRound;delete next.speakerIndex;delete next.speakerSkippedIds;
     }
     return { ok: true, state: next };
+  }
+
+  function advanceSpeaker(state) {
+    const validation = validateGameState(state);
+    if (!validation.ok) return { ok: false, error: validation.error };
+    if (state.phase !== "discussion" || !Array.isArray(state.speakerOrder) || state.speakerOrderRound !== state.round) {
+      return { ok: false, error: "A current discussion speaking order is not available." };
+    }
+    if (state.speakerIndex >= state.speakerOrder.length) {
+      return { ok: true, state: JSON.parse(JSON.stringify(state)), currentSpeakerId: null, skippedIds: [], done: true };
+    }
+    const next = JSON.parse(JSON.stringify(state));
+    const skippedIds = [];
+    let index = state.speakerIndex + 1;
+    while (index < state.speakerOrder.length) {
+      const id = state.speakerOrder[index];
+      const player = next.players.find(item => item.id === id);
+      const silenced = player && player.alive && Number.isInteger(player.silencedUntilRound) &&
+        player.silencedUntilRound >= state.round;
+      if (!player || !player.alive || silenced) {
+        if (silenced) skippedIds.push(id);
+        index += 1;
+        continue;
+      }
+      break;
+    }
+    next.speakerIndex = index;
+    next.speakerSkippedIds = [...new Set([...(state.speakerSkippedIds || []), ...skippedIds])];
+    const currentSpeakerId = index < next.speakerOrder.length ? next.speakerOrder[index] : null;
+    return { ok: true, state: next, currentSpeakerId, skippedIds, done: currentSpeakerId === null };
   }
 
   function tallyVotes(players, candidateIds, votes) {
@@ -495,6 +547,7 @@
     PHASE_TRANSITIONS,
     validateGameState,
     transitionPhase,
-    tallyVotes
+    tallyVotes,
+    advanceSpeaker
   });
 })(typeof window !== "undefined" ? window : globalThis);

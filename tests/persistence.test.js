@@ -83,3 +83,25 @@ test("last-move phase can be saved and restored without losing the pending playe
   assert.equal(loaded.payload.game.pendingLastMovePlayerId, "p1");
   assert.deepEqual(loaded.payload.game.lastMoveDeckRemaining, ["handcuff", "face_change"]);
 });
+
+
+test("speaking order and skipped-player state survive recovery validation", () => {
+  const game = sampleGame(2);
+  game.speakerOrder = ["p1","p2","p3","p4","p5"];
+  game.speakerOrderRound = 2;
+  game.speakerIndex = 2;
+  game.speakerSkippedIds = ["p2"];
+  const payload = {
+    game, undoStack: [],
+    timer: { remainingMs: 90000, running: false, deadlineAt: null }
+  };
+  assert.equal(persistence.validatePayload(payload).ok, true);
+  assert.equal(persistence.save(payload).ok, true);
+  assert.deepEqual(persistence.load().payload.game.speakerSkippedIds, ["p2"]);
+  const invalid = sampleGame(2);
+  invalid.speakerOrder = ["not-a-player"];
+  invalid.speakerOrderRound = 2;
+  invalid.speakerIndex = -1;
+  assert.equal(persistence.validateGame(invalid).ok, false);
+});
+

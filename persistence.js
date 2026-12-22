@@ -53,6 +53,17 @@
     if (game.phase === "reveal" && (!Number.isInteger(game.revealIndex) || game.revealIndex < 0 || game.revealIndex > game.players.length)) {
       return { ok: false, error: "Role reveal index is invalid." };
     }
+    if (game.speakerOrder !== undefined) {
+      if (!Array.isArray(game.speakerOrder) || new Set(game.speakerOrder).size !== game.speakerOrder.length ||
+          game.speakerOrder.some(id => !ids.has(id)) ||
+          !Number.isInteger(game.speakerIndex) || game.speakerIndex < -1 || game.speakerIndex > game.speakerOrder.length ||
+          !Number.isInteger(game.speakerOrderRound) || game.speakerOrderRound < 1 ||
+          game.speakerSkippedIds !== undefined && (!Array.isArray(game.speakerSkippedIds) ||
+            new Set(game.speakerSkippedIds).size !== game.speakerSkippedIds.length ||
+            game.speakerSkippedIds.some(id => !game.speakerOrder.includes(id)))) {
+        return { ok: false, error: "Speaking order state is invalid." };
+      }
+    }
     if (game.phase === "last_move") {
       const pending = game.players.find(player => player.id === game.pendingLastMovePlayerId);
       const restored = pending && pending.alive && game.lastMoveResolved === true && game.lastMoveCardId === "beautiful_mind";

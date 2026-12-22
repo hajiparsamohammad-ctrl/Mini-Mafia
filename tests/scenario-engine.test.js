@@ -475,3 +475,56 @@ test("last-move state validation allows a successful Beautiful Mind rescue befor
   assert.equal(next.state.players[0].alive,true);
   assert.equal(next.state.pendingLastMovePlayerId,null);
 });
+
+
+test("entering discussion creates a seat-ordered queue of living players", () => {
+  const players = [
+    {id:"p3",name:"P3",seat:3,alive:true,role:{team:"town"}},
+    {id:"p1",name:"P1",seat:1,alive:true,role:{team:"town"}},
+    {id:"p2",name:"P2",seat:2,alive:false,role:{team:"mafia"}}
+  ];
+  const result = engine.transitionPhase({
+    scenario:"classic",phase:"night",round:2,nightResolved:true,log:[],players
+  },"discussion");
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.state.speakerOrder,["p1","p3"]);
+  assert.equal(result.state.speakerOrderRound,2);
+  assert.equal(result.state.speakerIndex,-1);
+});
+
+test("speaker advancement skips silenced and eliminated players without mutating the source state", () => {
+  const state = {
+    scenario:"classic",phase:"discussion",round:2,log:[],
+    speakerOrder:["a","b","c"],speakerOrderRound:2,speakerIndex:-1,speakerSkippedIds:[],
+    players:[
+      {id:"a",name:"A",seat:1,alive:true,role:{team:"town"},silencedUntilRound:2},
+      {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}},
+      {id:"c",name:"C",seat:3,alive:false,role:{team:"mafia"}}
+    ]
+  };
+  const first = engine.advanceSpeaker(state);
+  assert.equal(first.ok,true);
+  assert.equal(first.currentSpeakerId,"b");
+  assert.deepEqual(first.skippedIds,["a"]);
+  assert.equal(state.speakerIndex,-1);
+  const finished = engine.advanceSpeaker(first.state);
+  assert.equal(finished.ok,true);
+  assert.equal(finished.done,true);
+  assert.equal(finished.currentSpeakerId,null);
+});
+
+test("discussion cannot advance to nominations until the speaker queue is complete", () => {
+  const state = {
+    scenario:"classic",phase:"discussion",round:1,log:[],
+    speakerOrder:["a","b"],speakerOrderRound:1,speakerIndex:0,speakerSkippedIds:[],
+    players:[
+      {id:"a",name:"A",seat:1,alive:true,role:{team:"town"}},
+      {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}}
+    ]
+  };
+  assert.equal(engine.transitionPhase(state,"nomination").ok,false);
+  const done = engine.advanceSpeaker(state);
+  assert.equal(done.done,true);
+  assert.equal(engine.transitionPhase(done.state,"nomination").ok,true);
+});
+
