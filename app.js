@@ -89,7 +89,6 @@ function renderNightActions(){
  const matador=game.players.find(p=>p.alive&&p.role.id==='matador');
  const doctor=game.players.find(p=>p.alive&&p.role.id==='doctor_watson');
  const kane=game.players.find(p=>p.alive&&p.role.id==='citizen_kane');
- const leon=game.players.find(p=>p.alive&&p.role.id==='leon');
  const constantine=game.players.find(p=>p.alive&&p.role.id==='constantine');
  const nostradamus=game.players.find(p=>p.alive&&p.role.id==='nostradamus');
  const used=(p,key)=>p&&((p.abilityUses||{})[key]||0)>=(p.role.uses?.[key]||0);
@@ -103,7 +102,6 @@ function renderNightActions(){
   html+='<div class="action-card"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive,false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
  }
  if(doctor)html+='<div class="action-card"><h4>دکتر واتسون</h4>'+nightSelect('doctorTargetId','بازیکن تحت حفاظت',alive,false,used(doctor,'self_protect')?doctor.id:null)+'</div>';
- if(leon&&!used(leon,'night_challenge'))html+='<div class="action-card"><h4>لئون حرفه‌ای</h4>'+nightSelect('leonTargetId','هدف اقدام لئون',alive,false,leon.id)+'<p class="fineprint">استفاده باقی‌مانده: '+Math.max(0,(leon.role.uses?.night_challenge||2)-((leon.abilityUses||{}).night_challenge||0))+'</p></div>';
  if(kane&&!used(kane,'investigate_mafia'))html+='<div class="action-card"><h4>همشهری کین</h4>'+nightSelect('kaneTargetId','بازیکن مورد بررسی',alive,false,kane.id)+'</div>';
  if(constantine&&!used(constantine,'revive'))html+='<div class="action-card"><h4>کنستانتین</h4>'+nightSelect('constantineTargetId','بازیکن قابل بازگردانی',dead,true)+'</div>';
  html+='</div><div class="action-footer"><p class="fineprint">اقدامات ثبت‌شده پس از تأیید پردازش می‌شوند؛ نتیجه و گزارش‌ها در گزارش رویدادها ذخیره می‌شوند.</p><button id="resolveNightBtn" class="btn primary">'+(lang==='fa'?'پردازش اقدامات شب':'Resolve night actions')+'</button></div>';
@@ -118,7 +116,6 @@ function resolveNightActions(){
  const actions={
   matadorTargetId:value('matadorTargetId'),
   doctorTargetId:value('doctorTargetId'),
-  leonTargetId:value('leonTargetId'),
   kaneTargetId:value('kaneTargetId'),
   constantineTargetId:value('constantineTargetId'),
   nostradamusScanIds:scan.length?scan:null,
@@ -145,9 +142,8 @@ function resolveNightActions(){
   else if(ev.type==='special_guess_missed')log(lang==='fa'?'حدس حس ششم درست نبود.':'Sixth Sense guess was incorrect.');
   else if(ev.type==='invalid')log((lang==='fa'?'اقدام نامعتبر: ':'Invalid action: ')+ev.message);
  });
- if(result.reports.nostradamus)log(lang==='fa'?'گزارش نوستراداموس: از سه انتخاب، '+result.reports.nostradamus.mafiaCount+' نفر عضو مافیا بودند.':'Nostradamus report: '+result.reports.nostradamus.mafiaCount+' of the three selected players were Mafia.');
+ if(result.reports.nostradamus){log(lang==='fa'?'گزارش نوستراداموس: از سه انتخاب، '+result.reports.nostradamus.mafiaCount+' نفر عضو مافیا بودند.':'Nostradamus report: '+result.reports.nostradamus.mafiaCount+' of the three selected players were Mafia.');if(result.reports.nostradamus.forcedAlignment)game.nostradamusAlignment=result.reports.nostradamus.forcedAlignment;}
  if(result.reports.kane)log(lang==='fa'?'گزارش همشهری کین: '+namesById(result.reports.kane.targetId)+' '+(result.reports.kane.result?'عضو مافیاست و صبح افشا می‌شود.':'عضو مافیا نیست.'):'Citizen Kane report: '+namesById(result.reports.kane.targetId)+(result.reports.kane.result?' is Mafia and will be revealed.':' is not Mafia.'));
- if(result.events.some(ev=>ev.type==='special_no_effect'))log(lang==='fa'?'اقدام لئون روی نوستراداموس اثری نداشت.':'Leon's action had no effect on Nostradamus.');
  game.nightResolved=true;
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
  save();renderBoard();
