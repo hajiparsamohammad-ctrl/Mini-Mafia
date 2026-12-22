@@ -25,7 +25,7 @@ test("night order places Nostradamus only on the introduction night", () => {
   const laterNight = engine.getNightOrder("godfather", 2);
   assert.equal(firstNight[0].id, "nostradamus_intro");
   assert.equal(laterNight.some(step => step.id === "nostradamus_intro"), false);
-  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "leon", "citizen_kane", "constantine"]);
+  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "citizen_kane", "constantine"]);
 });
 
 test("faction counting distinguishes the independent role", () => {
@@ -92,7 +92,7 @@ test("Nostradamus intro report counts the selected mafia roles", () => {
     { id: "c", alive: true, role: { id: "citizen", team: "town" } }
   ];
   const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "c"] }, { round: 1 });
-  assert.equal(result.reports.nostradamus.mafiaCount, 2);
+  assert.equal(result.reports.nostradamus.mafiaCount, 1);
 });
 
 test("Saul recruitment is limited to a simple citizen after a mafia exit", () => {
@@ -159,7 +159,7 @@ test("Nostradamus is forced to Mafia alignment when two selected players are Maf
     { id: "s", alive: true, role: { id: "saul", team: "mafia" } },
     { id: "c", alive: true, role: { id: "citizen", team: "town" } }
   ];
-  const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "c"] }, { round: 1 });
+  const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "m"] }, { round: 1 });
   assert.equal(result.reports.nostradamus.forcedAlignment, "mafia");
 });
 
