@@ -317,6 +317,7 @@ function advanceDiscussionSpeaker(){
  snapshot();game=result.state;
  stopTimer();
  if(result.currentSpeakerId){seconds=game.speakerDurationSeconds;updateTimer();startTimer()}
+ else{seconds=0;updateTimer()}
  result.skippedIds.forEach(id=>{
   const p=game.players.find(x=>x.id===id);
   if(p)log(lang==="fa"?p.name+" به‌دلیل سکوت از نوبت صحبت عبور داده شد.":p.name+" was skipped because of silence.");
@@ -553,7 +554,7 @@ function changePhase(){
   if(current==="voting"){const win=checkWinner();if(win){game.winner=win;showWinner();return}}
   snapshot();
  }
- if(current==="discussion")stopTimer();
+ if(current==="discussion"){stopTimer();seconds=0;updateTimer()}
  const target=current==="night"?"discussion":current==="discussion"?"nomination":"night";
  const transition=window.MiniMafiaEngine.transitionPhase(game,target);
  if(!transition.ok){undoStack.pop();toast(transition.error);return}
