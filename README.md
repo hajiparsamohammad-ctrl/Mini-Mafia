@@ -17,18 +17,19 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 
 ## Scenario-engine milestone
 
-- Added a data-driven Godfather ruleset foundation for the documented 11-player Nostradamus variant.
+- Added and integrated a data-driven Godfather ruleset for the documented 11-player Nostradamus variant.
+- Godfather role deck is now used by setup and private role reveal; the team-size field is hidden for this fixed composition.
 - Added role metadata, faction labels, ability-use limits, and first-night / regular-night ordering.
-- Added faction counting that distinguishes the independent role.
-- Added automated Node tests for the deck, night order, and faction evaluation.
+- Added moderator entry for Nostradamus's first-night alignment and faction-aware winner evaluation.
+- Added automated Node tests for the deck, night order, faction counts, and alignment-aware winner checks.
 
 This is a rules-engine foundation, not yet a complete interactive implementation. The current UI still uses its older demonstration role assignment and does not yet execute the new role actions.
 
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- Godfather role actions are not yet wired into the moderator UI; some role interactions still require rule-level verification.
+- Godfather's full role-by-role action queue and action resolution are not yet wired into the moderator UI; some role interactions still require rule-level verification.
 - Zodiac role deck, action queue, independent-faction interactions, and endgame rules are not implemented.
-- The current UI victory check remains the earlier simplified check until the new engine is integrated.
+- The Godfather UI now uses the new faction-aware winner evaluator; Zodiac and Classic still use the earlier simplified check.
 - No automatic game restoration after closing/reloading has been verified.
 - Speech quality and availability depend on the browser and installed device voices.
 - CI tests cover the scenario-engine foundation, not full gameplay.
