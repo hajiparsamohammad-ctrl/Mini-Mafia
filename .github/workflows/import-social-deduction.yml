@@ -67,6 +67,9 @@ jobs:
           java-version: "21"
           cache: gradle
 
+      - name: Make Gradle wrapper executable on Linux
+        run: chmod +x android/gradlew
+
       - name: Prepare offline Gradle and Maven license caches
         run: pnpm licenses:update
 
