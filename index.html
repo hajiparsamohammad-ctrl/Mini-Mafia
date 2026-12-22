@@ -475,6 +475,10 @@
     .card{ padding:22px 17px; }
     .brand-title{ font-size:2.15rem; }
   }
+
+html[dir="rtl"] .narrator-box,html[dir="rtl"] .screen-sub,html[dir="rtl"] .action-note,html[dir="rtl"] .field-label,html[dir="rtl"] .lbl,html[dir="rtl"] .sub{direction:rtl;text-align:right!important;}
+html[dir="rtl"] .narrator-box .line,html[dir="rtl"] .name-row,html[dir="rtl"] .toggle-row{direction:rtl;}
+html[dir="rtl"] input,html[dir="rtl"] select{direction:rtl;text-align:right;}
 </style>
 </head>
 <body class="bg-mafia-gang">
@@ -692,6 +696,7 @@ const I18N_EN_FA = [
   ['Start Game','شروع بازی'],
   ['How to Play','راهنمای بازی'],
   ['Trust no one','به هیچ‌کس اعتماد نکن'],
+  ['Included roles:','نقش‌های موجود:'],
   ["Mafia, Doctor and Citizens.","مافیا، پزشک و شهروندان."],
   ["Godfather, Matador, Saul Goodman, Dr. Watson, Leon, Homeshahr Kane, Constantine and Nostradamus.","پدرخوانده، ماتادور، ساول گودمن، دکتر واتسون، لئون، همشهری کین، کنستانتین و نوستراداموس."],
   ["Godfather, Magician, Bomber, Zodiac, Doctor, Professional, Detective, Guard, Ocean and Gunner.","پدرخوانده، شعبده‌باز، بمب‌گذار، زودیاک، پزشک، حرفه‌ای، کارآگاه، محافظ، اوشن و تفنگدار."],
@@ -800,6 +805,7 @@ function translateMarkup(markup){
 function applyLanguageShell(){
   document.documentElement.lang = appLanguage === 'fa' ? 'fa' : 'en';
   document.documentElement.dir = appLanguage === 'fa' ? 'rtl' : 'ltr';
+  document.title = appLanguage === 'fa' ? 'مینی مافیا' : 'Mini Mafia';
   let toggle = document.getElementById('languageToggle');
   if (!toggle) {
     toggle = document.createElement('button');
@@ -971,6 +977,7 @@ function renderSetup(){
   const deck = scenarioRoleDeck(game.scenario);
   const civ = deck ? game.numPlayers - deck.filter(r => r !== 'civilian').length : civilianCount();
   const valid = game.scenario !== 'classic' || (civ >= 0 && (game.numMafia + (game.doctorEnabled?1:0)) < game.numPlayers);
+  const rolePreview = (scenarioRoleDeck(game.scenario) || ['mafia','doctor','civilian']).filter((r,i,a)=>a.indexOf(r)===i).map(r=>ROLE_META[r].label).join(' · ');
   renderInto(`
     <div class="eyebrow">Step 1</div>
     <h2 class="screen-title">Game Setup</h2>
@@ -983,6 +990,7 @@ function renderSetup(){
         <option value="zodiac" ${game.scenario==='zodiac'?'selected':''}>Zodiac</option>
       </select>
       <p class="screen-sub">${SCENARIO_META[game.scenario].description}</p>
+      <p class="action-note">Included roles: ${rolePreview}</p>
     </div>
     <div class="field-block" style="margin-top:20px;">
       <span class="field-label">Number of Players</span>
@@ -1537,7 +1545,7 @@ function checkWinConditions(){
   // the game in Mafia's favor. Keeps the vote genuinely high-stakes even in
   // small games where Mafia would otherwise almost never be able to catch up.
   const aCivilianWasEliminated = game.scenario === 'classic' && game.settings.mafiaWinsOnCivilianLoss &&
-    game.players.some(p => ROLE_META[p.role]?.team === 'town' && !p.alive);
+    game.players.some(p => p.role === 'civilian' && !p.alive);
 
   if(game.scenario==='zodiac'&&aliveZodiac&&alive.length===1){game.winner='zodiac';showZodiacWin();}
   else if(aliveMafia===0&&!aliveZodiac){game.winner='civilians';showCivilianWin();}
