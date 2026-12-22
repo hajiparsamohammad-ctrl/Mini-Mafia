@@ -18,8 +18,8 @@ function rolePool(scenario,n,teamCount){
  if((scenario==="godfather"||scenario==="zodiac")&&window.MiniMafiaEngine){
   return window.MiniMafiaEngine.buildDeck(scenario,n)||[];
  }
- const secret=["زودیاک","پدرخوانده","جادوگر","عضو تیم مخفی"];
- const town=["پزشک","کارآگاه","محافظ","شهروند"];
+ const secret=scenario==="zodiac"?["زودیاک","پدرخوانده","جادوگر","عضو تیم مخفی"]:["مافیای ارشد","عضو مافیا"];
+ const town=scenario==="zodiac"?["پزشک","کارآگاه","محافظ","شهروند"]:["پزشک","کارآگاه","شهروند"];
  const roles=[];for(let i=0;i<teamCount;i++)roles.push({name:secret[i%secret.length],team:"secret",desc:"عضو تیم مخفی؛ توانایی‌ها را فقط در چارچوب قواعد همین سناریو اجرا کنید."});
  for(let i=teamCount;i<n;i++)roles.push({name:town[(i-teamCount)%town.length],team:"town",desc:"عضو تیم شهروندان؛ با گفت‌وگو و رأی‌گیری به کشف تیم مخفی کمک کن."});
  return roles;
@@ -506,10 +506,9 @@ function resolveNightActions(){
  const namesById=id=>game.players.find(p=>p.id===id)?.name||id;
  result.events.forEach(ev=>{
   if(ev.type==='eliminated'&&ev.source==='leon_misfire')log(lang==='fa'?'لئون حرفه‌ای به‌دلیل انتخاب اشتباه از بازی خارج شد.':'Leon was eliminated after an incorrect special action.');
+  else if(ev.type==='eliminated'&&ev.source==='leon')log(namesById(ev.targetId)+' '+(lang==='fa'?'با اقدام ویژهٔ لئون از بازی خارج شد.':'was eliminated by Leon’s special action.'));
   else if(ev.type==='eliminated')log(namesById(ev.targetId)+' '+(lang==='fa'?'در شب حذف شد':'was eliminated at night'));
-  else if(ev.type==='leon_success')log(namesById(ev.targetId)+' '+(lang==='fa'?'با اقدام ویژهٔ لئون از بازی خارج شد.':'was eliminated by Leon’s special action.'));
   else if(ev.type==='leon_armor_absorbed')log(lang==='fa'?'زره پدرخوانده اثر نخستین اقدام ویژهٔ لئون را خنثی کرد.':'The Godfather’s armor absorbed Leon’s first special action.');
-  else if(ev.type==='leon_misfire')log(lang==='fa'?'اقدام ویژهٔ لئون به هدف غیرمافیا برخورد کرد و لئون را خارج کرد.':'Leon’s special action hit a non-Mafia target; Leon was eliminated.');
   else if(ev.type==='saved')log(namesById(ev.targetId)+' '+(lang==='fa'?'از حذف نجات یافت':'was saved'));
   else if(ev.type==='blocked')log(namesById(ev.targetId)+' '+(lang==='fa'?'مسدود شد':'was blocked'));
   else if(ev.type==='recruited')log(namesById(ev.targetId)+' '+(lang==='fa'?'به مافیا پیوست':'joined the Mafia'));

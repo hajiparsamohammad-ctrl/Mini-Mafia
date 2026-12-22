@@ -730,3 +730,32 @@ test("Doctor protection cancels Leon's effect on a Mafia target", () => {
   assert.ok(result.events.some(event=>event.type==="saved"&&event.source==="leon"));
 });
 
+test("Face Change transfers the Godfather armor-use state with the role", () => {
+  const players=[
+    {id:"out",name:"Out",alive:false,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"g",name:"Godfather",alive:true,godfatherArmorUsed:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"c",name:"Citizen",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"d",name:"Doctor",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"m",name:"Matador",alive:true,role:{id:"matador",team:"mafia"},abilityUses:{}}
+  ];
+  const result=engine.resolveLastMove(players,{playerId:"out",cardId:"face_change",targetId:"g"},{nextRound:2});
+  assert.equal(result.ok,true);
+  assert.equal(result.players.find(p=>p.id==="out").role.id,"godfather");
+  assert.equal(result.players.find(p=>p.id==="out").godfatherArmorUsed,true);
+  assert.equal(result.players.find(p=>p.id==="g").role.id,"citizen");
+  assert.equal(result.players.find(p=>p.id==="g").godfatherArmorUsed,undefined);
+});
+
+test("Leon elimination is recorded only once for a successful or mistaken special action", () => {
+  const players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"s",alive:true,role:{id:"saul",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const success=engine.resolveGodfatherNight(players,{leonTargetId:"s"},{round:1});
+  assert.equal(success.events.filter(event=>event.type==="eliminated"&&event.targetId==="s").length,1);
+  const mistake=engine.resolveGodfatherNight(players,{leonTargetId:"c"},{round:1});
+  assert.equal(mistake.events.filter(event=>event.type==="eliminated"&&event.targetId==="l").length,1);
+});
