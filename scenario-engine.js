@@ -6,7 +6,7 @@
     id: "godfather",
     name: "پدرخوانده",
     ruleset: "godfather-11-nostradamus",
-    minPlayers: 8,
+    minPlayers: 11,
     recommendedPlayers: 11,
     factions: ["town", "mafia", "independent"],
     roles: [
