@@ -283,3 +283,14 @@ body:before{
 .resume-card .eyebrow{margin-bottom:5px}
 .resume-actions{display:flex;gap:9px;flex-shrink:0}
 @media(max-width:700px){.resume-card{align-items:stretch;flex-direction:column}.resume-actions{flex-direction:column}.resume-actions button{width:100%}}
+
+.day-actions-panel{margin:20px 0;padding:18px;border:1px solid #31535a;border-radius:17px;background:#080e14}
+.day-actions-panel h3{margin:0 0 12px;color:#8ef7ed}
+.day-flow-row{display:flex;gap:10px;align-items:center}
+.day-flow-row select,.day-actions-panel select{flex:1;min-width:0;background:#080e14;color:white;border:1px solid #31535a;border-radius:9px;padding:10px}
+.candidate-list{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.candidate-chip{display:flex;align-items:center;gap:9px;border:1px solid #31535a;border-radius:999px;padding:5px 8px 5px 12px;background:#102027}
+.candidate-chip .tiny{min-width:25px;height:25px;border:0;border-radius:50%;background:#54292e;color:white}
+.day-actions-panel .btn{margin-top:8px}
+#finishWithoutElimination{margin-top:8px}
+@media(max-width:520px){.day-flow-row{align-items:stretch;flex-direction:column}.day-flow-row .btn{width:100%}}

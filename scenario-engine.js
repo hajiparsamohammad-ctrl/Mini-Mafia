@@ -293,7 +293,9 @@
   const PHASE_TRANSITIONS = Object.freeze({
     reveal: Object.freeze(["night"]),
     night: Object.freeze(["discussion"]),
-    discussion: Object.freeze(["voting"]),
+    discussion: Object.freeze(["nomination"]),
+    nomination: Object.freeze(["defense"]),
+    defense: Object.freeze(["voting"]),
     voting: Object.freeze(["night"]),
     setup: Object.freeze(["reveal"]),
     finished: Object.freeze([])
@@ -322,6 +324,15 @@
     if (state.phase === "reveal" && (!Number.isInteger(state.revealIndex) || state.revealIndex < 0 || state.revealIndex > state.players.length)) {
       return { ok: false, error: "Role reveal position is invalid." };
     }
+    if (state.dayCandidates !== undefined && (!Array.isArray(state.dayCandidates) ||
+        new Set(state.dayCandidates).size !== state.dayCandidates.length ||
+        state.dayCandidates.some(id => !ids.has(id)))) return { ok: false, error: "Day candidates are invalid." };
+    if (state.defenseIndex !== undefined && (!Number.isInteger(state.defenseIndex) || state.defenseIndex < 0 || state.defenseIndex > (state.dayCandidates || []).length)) {
+      return { ok: false, error: "Defense order is invalid." };
+    }
+    if (state.voteRecords !== undefined && (!state.voteRecords || typeof state.voteRecords !== "object" || Array.isArray(state.voteRecords))) {
+      return { ok: false, error: "Vote records are invalid." };
+    }
     return { ok: true };
   }
 
@@ -336,14 +347,58 @@
     if (state.phase === "night" && targetPhase === "discussion" && state.scenario === "godfather" && state.nightResolved !== true) {
       return { ok: false, error: "Godfather night actions must be resolved before day." };
     }
+    if (state.phase === "nomination" && targetPhase === "defense" && !(state.dayCandidates || []).length) {
+      return { ok: false, error: "At least one living player must be nominated." };
+    }
+    if (state.phase === "defense" && targetPhase === "voting" &&
+        (state.defenseIndex || 0) < (state.dayCandidates || []).length) {
+      return { ok: false, error: "Every nominated player must receive a defense turn." };
+    }
+    if (state.phase === "voting" && targetPhase === "night" && state.dayResultResolved !== true) {
+      return { ok: false, error: "Resolve the vote or record no elimination before ending the day." };
+    }
     const next = JSON.parse(JSON.stringify(state));
     next.phase = targetPhase;
+    if (state.phase === "night" && targetPhase === "discussion") {
+      next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
+      next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
+    }
+    if (state.phase === "discussion" && targetPhase === "nomination") {
+      next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
+      next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
+    }
     if (state.phase === "voting" && targetPhase === "night") {
-      next.round += 1;
-      next.nightResolved = false;
+      next.round += 1; next.nightResolved = false;
       next.players.forEach(player => { player.vote = null; });
+      next.dayCandidates = []; next.defenseIndex = 0; next.revoteCandidates = null;
+      next.voteRecords = {}; next.voteRound = "initial"; next.dayResultResolved = false;
     }
     return { ok: true, state: next };
+  }
+
+  function tallyVotes(players, candidateIds, votes) {
+    if (!Array.isArray(players) || !Array.isArray(candidateIds) || !Array.isArray(votes)) {
+      return { ok: false, error: "Players, candidates, and votes must be arrays." };
+    }
+    const aliveById = new Map(players.filter(player => player.alive).map(player => [player.id, player]));
+    const candidates = new Set(candidateIds);
+    if (!candidateIds.length || candidates.size !== candidateIds.length || candidateIds.some(id => !aliveById.has(id))) {
+      return { ok: false, error: "Candidates must be unique living players." };
+    }
+    const seenVoters = new Set(), counts = Object.fromEntries(candidateIds.map(id => [id, 0])), invalidVotes = [];
+    let totalValidVotes = 0;
+    for (const vote of votes) {
+      const voter = vote && aliveById.get(vote.voterId);
+      if (!voter || seenVoters.has(vote.voterId)) { invalidVotes.push(vote); continue; }
+      seenVoters.add(vote.voterId);
+      if (vote.targetId === null || vote.targetId === undefined || vote.targetId === "") continue;
+      if (vote.targetId === vote.voterId || !candidates.has(vote.targetId)) { invalidVotes.push(vote); continue; }
+      counts[vote.targetId] += 1; totalValidVotes += 1;
+    }
+    if (invalidVotes.length) return { ok: false, error: "One or more votes are invalid.", invalidVotes };
+    const maxVotes = Math.max(0, ...Object.values(counts));
+    const leaders = maxVotes ? candidateIds.filter(id => counts[id] === maxVotes) : [];
+    return { ok: true, counts, leaders, maxVotes, totalValidVotes };
   }
 
   root.MiniMafiaEngine = Object.freeze({
@@ -356,6 +411,7 @@
     resolveGodfatherNight,
     PHASE_TRANSITIONS,
     validateGameState,
-    transitionPhase
+    transitionPhase,
+    tallyVotes
   });
 })(typeof window !== "undefined" ? window : globalThis);

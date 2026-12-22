@@ -9,7 +9,8 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Godfather, Zodiac, and Classic setup presets; Godfather uses a fixed role composition and Zodiac has a draft 10–15 player three-faction deck.
 - Random role distribution and manual per-player role-slot assignment.
 - Pass-and-play private role reveal.
-- Moderator-controlled night, discussion, and voting phases, now routed through a validated phase-transition state machine.
+- Moderator-controlled night, discussion, nomination, defense, and voting phases, routed through a validated phase-transition state machine.
+- Day voting is limited to nominated living candidates, validates voter eligibility, detects ties, supports a revote among tied candidates, and records an explicit moderator no-elimination decision.
 - Optional night outcome recording, vote tally, tie detection, and elimination.
 - Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
 - Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.

@@ -6,7 +6,7 @@
   const HEAD_KEY = "mini_mafia_save_head";
   const SCHEMA_VERSION = 1;
   const SCENARIOS = new Set(["classic", "godfather", "zodiac"]);
-  const PHASES = new Set(["setup", "reveal", "night", "discussion", "voting", "finished"]);
+  const PHASES = new Set(["setup", "reveal", "night", "discussion", "nomination", "defense", "voting", "finished"]);
 
   function checksum(value) {
     const text = JSON.stringify(value);

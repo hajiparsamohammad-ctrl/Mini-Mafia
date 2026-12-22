@@ -325,3 +325,62 @@ test("game-over is terminal", () => {
   const state = phaseGame("finished");
   assert.equal(engine.transitionPhase(state, "night").ok, false);
 });
+
+test("day vote tally accepts only living voters and nominated living targets", () => {
+  const players = [
+    { id: "a", alive: true, role: { team: "town" } },
+    { id: "b", alive: true, role: { team: "mafia" } },
+    { id: "c", alive: true, role: { team: "town" } },
+    { id: "d", alive: false, role: { team: "town" } }
+  ];
+  const result = engine.tallyVotes(players, ["b", "c"], [
+    { voterId: "a", targetId: "b" }, { voterId: "b", targetId: "c" }, { voterId: "c", targetId: "b" }
+  ]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.leaders, ["b"]);
+  assert.equal(result.maxVotes, 2);
+  assert.equal(result.totalValidVotes, 3);
+});
+
+test("day vote tally detects ties without choosing an elimination", () => {
+  const players = ["a","b","c","d"].map((id,i)=>({id,alive:true,role:{team:i===1?"mafia":"town"}}));
+  const result = engine.tallyVotes(players, ["b", "c"], [
+    { voterId: "a", targetId: "b" }, { voterId: "b", targetId: "c" },
+    { voterId: "c", targetId: "b" }, { voterId: "d", targetId: "c" }
+  ]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.leaders, ["b", "c"]);
+  assert.equal(result.maxVotes, 2);
+});
+
+test("day vote tally rejects self-votes, inactive voters, and non-candidates", () => {
+  const players = [
+    { id: "a", alive: true, role: { team: "town" } },
+    { id: "b", alive: true, role: { team: "mafia" } },
+    { id: "c", alive: false, role: { team: "town" } }
+  ];
+  assert.equal(engine.tallyVotes(players, ["a", "b"], [{ voterId: "a", targetId: "a" }]).ok, false);
+  assert.equal(engine.tallyVotes(players, ["a", "b"], [{ voterId: "c", targetId: "a" }]).ok, false);
+  assert.equal(engine.tallyVotes(players, ["b"], [{ voterId: "a", targetId: "c" }]).ok, false);
+});
+
+test("day phase machine requires nomination, defense, and a resolved vote", () => {
+  const state = {
+    scenario: "classic", phase: "discussion", round: 1, log: [],
+    dayCandidates: [], defenseIndex: 0, dayResultResolved: false,
+    players: ["a","b","c","d","e"].map((id,i)=>({id,name:id,seat:i+1,alive:true,role:{team:"town"}}))
+  };
+  assert.equal(engine.transitionPhase(state, "voting").ok, false);
+  const nomination = engine.transitionPhase(state, "nomination");
+  assert.equal(nomination.ok, true);
+  nomination.state.dayCandidates = ["a","b"];
+  const defense = engine.transitionPhase(nomination.state, "defense");
+  assert.equal(defense.ok, true);
+  assert.equal(engine.transitionPhase(defense.state, "voting").ok, false);
+  defense.state.defenseIndex = 2;
+  const voting = engine.transitionPhase(defense.state, "voting");
+  assert.equal(voting.ok, true);
+  assert.equal(engine.transitionPhase(voting.state, "night").ok, false);
+  voting.state.dayResultResolved = true;
+  assert.equal(engine.transitionPhase(voting.state, "night").ok, true);
+});
