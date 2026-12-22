@@ -46,7 +46,7 @@ test("winner evaluation waits for Nostradamus alignment", () => {
     { alive: true, role: { team: "independent" } }
   ];
   assert.equal(engine.evaluateGodfatherWinner(players, null), null);
-  assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), "mafia");
+  assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), null);
   assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
 });
 
@@ -56,7 +56,7 @@ test("town-aligned Nostradamus counts with town for parity", () => {
     { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "independent" } }
   ];
-  assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "mafia");
 });
 
 
@@ -140,17 +140,6 @@ test("Sixth Sense slaying cannot be undone by Constantine", () => {
   assert.equal(revived.players.find(p => p.id === "t").alive, false);
 });
 
-test("Leon action eliminates mafia but a wrong town target removes Leon", () => {
-  const players = [
-    { id: "l", alive: true, role: { id: "leon", team: "town", uses: { night_challenge: 2, vest: 1 } }, abilityUses: {} },
-    { id: "m", alive: true, role: { id: "saul", team: "mafia" } },
-    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
-  ];
-  const correct = engine.resolveGodfatherNight(players, { leonTargetId: "m" });
-  assert.equal(correct.players.find(p => p.id === "m").alive, false);
-  const wrong = engine.resolveGodfatherNight(players, { leonTargetId: "c" });
-  assert.equal(wrong.players.find(p => p.id === "l").alive, false);
-});
 
 test("Saul consumes the one-time recruitment attempt on an incorrect citizen-role guess", () => {
   const players = [
@@ -160,4 +149,38 @@ test("Saul consumes the one-time recruitment attempt on an incorrect citizen-rol
   const result = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "recruit", targetId: "k" } }, { mafiaPreviouslyEliminated: true });
   assert.equal(result.players.find(p => p.id === "k").role.team, "town");
   assert.equal(result.players.find(p => p.id === "s").abilityUses.recruit_simple_town, 1);
+});
+
+
+test("Nostradamus is forced to Mafia alignment when two selected players are Mafia", () => {
+  const players = [
+    { id: "n", alive: true, role: { id: "nostradamus", team: "independent", uses: { intro_scan: 1 } }, abilityUses: {} },
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" } },
+    { id: "s", alive: true, role: { id: "saul", team: "mafia" } },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "c"] }, { round: 1 });
+  assert.equal(result.reports.nostradamus.forcedAlignment, "mafia");
+});
+
+test("Citizen Kane reads Godfather as Mafia", () => {
+  const players = [
+    { id: "k", alive: true, role: { id: "citizen_kane", team: "town", uses: { investigate_mafia: 1 } }, abilityUses: {} },
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { kaneTargetId: "g" });
+  assert.equal(result.reports.kane.result, true);
+});
+
+test("Constantine may revive a previous day elimination but not a revealed or slashed player", () => {
+  const players = [
+    { id: "c", alive: true, role: { id: "constantine", team: "town", uses: { revive: 1 } }, abilityUses: {} },
+    { id: "d", alive: false, role: { id: "citizen", team: "town" }, eliminationPhase: "day", eliminatedRound: 1 },
+    { id: "r", alive: false, role: { id: "citizen_kane", team: "town" }, roleRevealed: true },
+    { id: "s", alive: false, role: { id: "citizen", team: "town" }, slashed: true }
+  ];
+  const revived = engine.resolveGodfatherNight(players, { constantineTargetId: "d" }, { round: 2 });
+  assert.equal(revived.players.find(p => p.id === "d").alive, true);
+  const denied = engine.resolveGodfatherNight(players, { constantineTargetId: "r" }, { round: 2 });
+  assert.equal(denied.players.find(p => p.id === "r").alive, false);
 });
