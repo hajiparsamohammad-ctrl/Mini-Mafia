@@ -43,3 +43,37 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 - Confirmed the source uses React 18, Vite, TypeScript, Zustand, and TanStack Router; package scripts include dev, build, preview, and lint.
 - Started the Git-object import into this repository. GitHub rejected the cross-repository tree operation because referenced source blobs are not all present in the destination repository. No import commit was made and the rebuild branch head remains unchanged at the audit-plan commit. This is a transfer limitation, not a build/test result.
 - Next transfer method must explicitly recreate missing blobs in the destination, or use a local Git clone/import workflow. Do not claim source import or build verification until completed.
+
+
+## Rebuild implementation update (2026-12-22)
+
+The legacy screen and game script on this rebuild branch have now been replaced with a fresh Persian-first implementation. The independent implementation does not import the previously inspected third-party candidate; the failed cross-repository blob transfer remains a historical audit note only.
+
+### Implemented
+- Responsive dark moderator UI, Persian RTL default, English toggle.
+- 4–35 player setup, names, seat ordering, random/manual role-slot assignment.
+- Private pass-and-play role reveal.
+- Moderator-managed night, discussion, voting, elimination, tie detection, status board, event log, undo, and timer.
+- Browser speech synthesis for Persian/English with visible-caption fallback.
+- Local browser storage for roster and game snapshots.
+- Service-worker cache version bumped for the new app.
+
+### Verified
+- GitHub Actions run 51111248148 succeeded.
+- node --check app.js passed.
+- manifest.webmanifest JSON parsing passed.
+- Required app-file checks passed.
+
+### Still incomplete
+- Godfather and Zodiac role decks are simplified setup templates, not full verified scenario engines.
+- Role-by-role night action queue and interaction resolution are not implemented.
+- Zodiac's independent third faction and exact endgame rules are not implemented in the game engine. Public rule guides differ on some endgame details, so the selected variant must be explicit before implementation.
+- No real browser/mobile playthrough or device voice test has been completed.
+- Automatic resume after a full page reload remains unverified.
+
+### Next implementation priority
+1. Select and document one exact Godfather ruleset and one exact Zodiac ruleset.
+2. Implement role data and night action queues as data-driven systems.
+3. Implement independent-faction win conditions and edge cases.
+4. Add scenario/gameplay tests and perform browser/mobile QA.
+5. Only then consider the build release-ready.
