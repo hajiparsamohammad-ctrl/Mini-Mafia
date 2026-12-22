@@ -41,7 +41,7 @@
     name: "زودیاک",
     ruleset: "zodiac-three-faction-draft",
     minPlayers: 10,
-    maxPlayers: 15,
+    maxPlayers: 59,
     recommendedPlayers: 12,
     factions: ["town", "mafia", "independent"],
     roles: [
@@ -77,7 +77,7 @@
 
   function buildDeck(id, playerCount) {
     const scenario = getScenario(id);
-    if (!scenario || !Number.isInteger(playerCount) || playerCount < scenario.minPlayers || playerCount > (scenario.maxPlayers || 35)) return null;
+    if (!scenario || !Number.isInteger(playerCount) || playerCount < scenario.minPlayers || playerCount > (scenario.maxPlayers || 59)) return null;
     const fixed = scenario.roles.filter(role => role.id !== "citizen");
     if (playerCount < fixed.length) return null;
     const deck = fixed.concat(Array.from({ length: playerCount - fixed.length }, () => scenario.roles.find(role => role.id === "citizen")));
