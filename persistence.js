@@ -6,7 +6,7 @@
   const HEAD_KEY = "mini_mafia_save_head";
   const SCHEMA_VERSION = 1;
   const SCENARIOS = new Set(["classic", "godfather", "zodiac"]);
-  const PHASES = new Set(["setup", "reveal", "night", "discussion", "nomination", "defense", "voting", "finished"]);
+  const PHASES = new Set(["setup", "reveal", "night", "discussion", "nomination", "defense", "voting", "last_move", "finished"]);
 
   function checksum(value) {
     const text = JSON.stringify(value);
@@ -52,6 +52,15 @@
     }
     if (game.phase === "reveal" && (!Number.isInteger(game.revealIndex) || game.revealIndex < 0 || game.revealIndex > game.players.length)) {
       return { ok: false, error: "Role reveal index is invalid." };
+    }
+    if (game.phase === "last_move") {
+      const pending = game.players.find(player => player.id === game.pendingLastMovePlayerId);
+      const restored = pending && pending.alive && game.lastMoveResolved === true && game.lastMoveCardId === "beautiful_mind";
+      if (game.scenario !== "godfather" || !pending || (!pending.alive && !restored) ||
+          !Array.isArray(game.lastMoveDeckRemaining) ||
+          game.lastMoveDeckRemaining.some(id => !["identity_disclosure","silence_sheep","handcuff","face_change","beautiful_mind"].includes(id))) {
+        return { ok: false, error: "Last-move state is invalid." };
+      }
     }
     if (game.winner !== null && game.winner !== undefined && typeof game.winner !== "string") {
       return { ok: false, error: "Winner value is invalid." };

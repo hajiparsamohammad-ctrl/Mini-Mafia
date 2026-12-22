@@ -461,3 +461,17 @@ test("last-move phase cannot end before resolution and increments the round once
  assert.equal(resolved.state.round,2);
  assert.equal(resolved.state.pendingLastMovePlayerId,null);
 });
+
+test("last-move state validation allows a successful Beautiful Mind rescue before transition", () => {
+  const state = {
+    scenario:"godfather",phase:"last_move",round:1,log:[],dayResultResolved:true,
+    pendingLastMovePlayerId:"a",lastMoveDeckRemaining:["identity_disclosure"],
+    lastMoveCardId:"beautiful_mind",lastMoveResolved:true,
+    players:Array.from({length:11},(_,i)=>({id:String.fromCharCode(97+i),name:"P"+i,seat:i+1,alive:true,role:{team:"town"}}))
+  };
+  assert.deepEqual(engine.validateGameState(state),{ok:true});
+  const next=engine.transitionPhase(state,"night");
+  assert.equal(next.ok,true);
+  assert.equal(next.state.players[0].alive,true);
+  assert.equal(next.state.pendingLastMovePlayerId,null);
+});

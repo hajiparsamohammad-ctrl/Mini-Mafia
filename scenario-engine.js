@@ -399,7 +399,8 @@
     }
     if (state.phase === "last_move") {
       const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
-      if(!pending||pending.alive||!Array.isArray(state.lastMoveDeckRemaining)||
+      const restoredByBeautifulMind = pending && pending.alive && state.lastMoveResolved === true && state.lastMoveCardId === "beautiful_mind";
+      if(!pending||(!pending.alive&&!restoredByBeautifulMind)||!Array.isArray(state.lastMoveDeckRemaining)||
         state.lastMoveDeckRemaining.some(id=>!LAST_MOVE_CARDS.some(card=>card.id===id))) return {ok:false,error:"Pending last-move state is invalid."};
     }
     if(state.lastMoveCardId!==null&&state.lastMoveCardId!==undefined&&!LAST_MOVE_CARDS.some(card=>card.id===state.lastMoveCardId)) return {ok:false,error:"Last-move card is unknown."};
@@ -429,7 +430,7 @@
     }
     if(state.phase==="voting"&&targetPhase==="last_move"){
       const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
-      if(state.scenario!=="godfather"||state.dayResultResolved!==true||!pending||pending.alive) return {ok:false,error:"A voted-out player must be pending before a last-move card can begin."};
+      if(state.scenario!=="godfather"||state.dayResultResolved!==true||!Array.isArray(state.lastMoveDeckRemaining)||!state.lastMoveDeckRemaining.length||!pending||pending.alive) return {ok:false,error:"A voted-out player must be pending before a last-move card can begin."};
     }
     if(state.phase==="last_move"&&targetPhase==="night"&&state.lastMoveResolved!==true) return {ok:false,error:"Resolve the last-move card before starting the next night."};
     const next = JSON.parse(JSON.stringify(state));

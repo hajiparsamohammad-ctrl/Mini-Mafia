@@ -294,3 +294,16 @@ body:before{
 .day-actions-panel .btn{margin-top:8px}
 #finishWithoutElimination{margin-top:8px}
 @media(max-width:520px){.day-flow-row{align-items:stretch;flex-direction:column}.day-flow-row .btn{width:100%}}
+
+.last-move-panel{margin:20px 0;padding:20px;border:1px solid #5a3f63;border-radius:20px;background:linear-gradient(145deg,#171022,#0b121a);box-shadow:0 12px 35px #0005}
+.last-move-panel h3{margin:0 0 12px;color:#f0d7ff}
+.last-move-deck{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}
+.last-move-back{min-height:120px;border:1px solid #78608a;border-radius:14px;background:repeating-linear-gradient(45deg,#251a34,#251a34 8px,#332040 8px,#332040 16px);color:#e8c9ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:pointer}
+.last-move-back span{font-size:30px}
+.last-move-back small{letter-spacing:.2em}
+.last-move-card{padding:20px;border:1px solid #9a72aa;border-radius:16px;background:linear-gradient(145deg,#342344,#151c29);margin:14px 0}
+.last-move-card h3{font-size:24px;color:#f2dfff}
+.last-move-card p{line-height:1.9;color:#ddd1e8}
+.last-move-card .card-symbol{font-size:28px;color:#c49ee4}
+.last-move-panel .field{margin:12px 0}
+@media(max-width:600px){.last-move-deck{grid-template-columns:repeat(3,minmax(0,1fr))}.last-move-back{min-height:95px}}

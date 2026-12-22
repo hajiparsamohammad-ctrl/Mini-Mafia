@@ -11,6 +11,7 @@ A fresh, offline-first Persian/English Mafia moderator app. The current rebuild 
 - Pass-and-play private role reveal.
 - Moderator-controlled night, discussion, nomination, defense, and voting phases, routed through a validated phase-transition state machine.
 - Day voting is limited to nominated living candidates, validates voter eligibility, detects ties, supports a revote among tied candidates, and records an explicit moderator no-elimination decision.
+- Godfather's five-card last-move pack is drawn randomly after a daytime vote-out: identity disclosure, silence of the lambs, handcuff, face change, and beautiful mind. Card effects are processed by the scenario engine and stored in the save state and event history.
 - Optional night outcome recording, vote tally, tie detection, and elimination.
 - Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
 - Integrated tiny-ava v2 neural speech synthesis for Persian narration (male voice, Parisa, and Mana), with a browser-local model cache and text fallback. The first model download is about 46 MB; the ONNX Runtime Web loader is fetched from jsDelivr.
@@ -33,7 +34,7 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
-- The Godfather moderator panel now collects and processes its supported actions, including Citizen Kane's published delayed-exit rule, but not every role interaction is automated; the Leon role remains moderator-managed.
+- The Godfather moderator panel includes the five-card last-move pack. "Silence of the Lambs" records a visible status for the moderator; speaking turns are not automatically enforced yet. Not every Godfather role interaction is automated; the Leon role remains moderator-managed.
 - Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
 - Classic still uses the simplified two-team winner check.
 - Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.
