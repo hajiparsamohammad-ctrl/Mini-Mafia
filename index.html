@@ -629,36 +629,148 @@ function setGear(show){
 let currentScreen = 'home';
 let backStack = [];
 
+let appLanguage = localStorage.getItem('miniMafiaLanguage') === 'fa' ? 'fa' : 'en';
+
+const I18N_EN_FA = [
+  ['Pass &amp; Play · Offline','عبور و بازی · آفلاین'],
+  ['Trust no one. The truth is <b>hidden</b>.','به هیچ‌کس اعتماد نکن. حقیقت <b>پنهان</b> است.'],
+  ['▶ Start Game','▶ شروع بازی'],
+  ['📖 How to Play','📖 راهنمای بازی'],
+  ['📡 Offline · No internet needed &nbsp;·&nbsp; 👥 4–20 players','📡 آفلاین · بدون نیاز به اینترنت &nbsp;·&nbsp; 👥 ۴ تا ۲۰ بازیکن'],
+  ['📖 How to Play','📖 راهنمای بازی'],
+  ['<b>Night:</b> everyone closes their eyes. Mafia secretly pick a target. The Doctor secretly picks someone to protect.','<b>شب:</b> همه چشم‌ها را می‌بندند. مافیا مخفیانه یک نفر را انتخاب می‌کند و پزشک از یک نفر محافظت می‌کند.'],
+  ['<b>Morning:</b> the narrator reveals only what happened — never who did it.','<b>صبح:</b> راوی فقط اتفاقات را اعلام می‌کند، نه اینکه چه کسی آن‌ها را انجام داده است.'],
+  ['<b>Day:</b> everyone discusses, then secretly votes to eliminate a suspect.','<b>روز:</b> بازیکنان گفت‌وگو می‌کنند و سپس مخفیانه به حذف یک مظنون رأی می‌دهند.'],
+  ['<b>Win:</b> Civilians win if all Mafia are eliminated. Mafia win if they equal or outnumber everyone else.','<b>پیروزی:</b> با حذف همه مافیا، شهروندان برنده‌اند؛ اگر تعداد مافیا به بقیه برسد یا بیشتر شود، مافیا پیروز است.'],
+  ['Got it','متوجه شدم'],
+  ['Step 1','مرحله ۱'],
+  ['Game Setup','تنظیمات بازی'],
+  ['Number of Players','تعداد بازیکنان'],
+  ['Number of Mafia','تعداد مافیا'],
+  ['Doctor Role','نقش پزشک'],
+  ['Enable Doctor','فعال‌سازی پزشک'],
+  ['Can save one player each night','هر شب می‌تواند از یک بازیکن محافظت کند'],
+  ['Civilians','شهروندان'],
+  ['(auto)','(خودکار)'],
+  ['Not enough players for this setup — reduce Mafia or add players.','تعداد بازیکنان برای این ترکیب کافی نیست؛ تعداد مافیا را کم یا بازیکن اضافه کنید.'],
+  ['Continue ›','ادامه ›'],
+  ['Step 2','مرحله ۲'],
+  ['Enter Player Names','نام بازیکنان را وارد کنید'],
+  ['Tap each field and type a name, then continue.','نام هر بازیکن را در کادر مربوط وارد کنید و ادامه دهید.'],
+  ['Player ','بازیکن '],
+  [' name',''],
+  [' needs a name.',' باید نام داشته باشد.'],
+  [' is used twice — names must be unique.',' تکراری است؛ نام‌ها باید یکتا باشند.'],
+  ['Step 3','مرحله ۳'],
+  ['Role Assignment','تخصیص نقش‌ها'],
+  ['Roles are being assigned…','نقش‌ها در حال قرعه‌کشی هستند…'],
+  ['Pass the Phone','گوشی را منتقل کنید'],
+  ['Make sure only you can see the screen','مطمئن شوید فقط خودتان صفحه را می‌بینید'],
+  ['Confirm it\'s your turn, then reveal your role','تأیید کنید نوبت شماست، سپس نقشتان را ببینید'],
+  ['I\'m ','من '],
+  ' — Continue',
+  ['Your Role','نقش شما'],
+  ['Remember your role. Don\'t tell anyone.','نقش خود را به خاطر بسپارید و به کسی نگویید.'],
+  ['Next Player ›','بازیکن بعدی ›'],
+  ['Night Has Begun','شب آغاز شد'],
+  ['Everyone close your eyes. Pass the phone only when it\'s your turn.','همه چشم‌ها را ببندند. فقط هنگام نوبت، گوشی را منتقل کنید.'],
+  ['open your eyes, choose a target.','چشم‌ها را باز کنید و هدف را انتخاب کنید.'],
+  ['open your eyes, choose who to save.','چشم‌ها را باز کنید و فرد مورد حفاظت را انتخاب کنید.'],
+  ['open your eyes, make a choice (no effect).','چشم‌ها را باز کنید و انتخاب خود را انجام دهید (بدون اثر).'],
+  ['Night ','شب '],
+  ['Mafia','مافیا'],
+  ['Doctor','پزشک'],
+  ['Civilian','شهروند'],
+  ['Each night, secretly choose a player to attack. Work with any other Mafia — but don\'t get caught.','هر شب مخفیانه یک بازیکن را به‌عنوان هدف انتخاب کنید. با هم‌تیمی‌های مافیا همکاری کنید و هویتتان را پنهان نگه دارید.'],
+  ['Each night, secretly choose a player to protect. You may save yourself.','هر شب مخفیانه یک بازیکن را برای محافظت انتخاب کنید. می‌توانید خودتان را هم انتخاب کنید.'],
+  ['You have no special power. Use the day to observe, question, and vote wisely.','توانایی ویژه‌ای ندارید؛ در روز با دقت مشاهده، پرس‌وجو و رأی‌گیری کنید.'],
+  ['Morning','صبح'],
+  ['Day','روز'],
+  ['Time to talk','زمان گفت‌وگو'],
+  ['Voting','رأی‌گیری'],
+  ['Start Game','شروع بازی'],
+  ['How to Play','راهنمای بازی'],
+  ['Trust no one','به هیچ‌کس اعتماد نکن']
+];
+
+function translateMarkup(markup){
+  if (appLanguage === 'en') return markup;
+  for (const pair of I18N_EN_FA) {
+    const [en, fa] = Array.isArray(pair) ? pair : [null, null];
+    if (en) markup = markup.split(en).join(fa);
+  }
+  return markup;
+}
+function applyLanguageShell(){
+  document.documentElement.lang = appLanguage === 'fa' ? 'fa' : 'en';
+  document.documentElement.dir = appLanguage === 'fa' ? 'rtl' : 'ltr';
+  let toggle = document.getElementById('languageToggle');
+  if (!toggle) {
+    toggle = document.createElement('button');
+    toggle.id = 'languageToggle';
+    toggle.type = 'button';
+    toggle.style.cssText = 'position:fixed;z-index:10000;top:12px;right:12px;padding:9px 13px;border:1px solid rgba(155,140,255,.45);border-radius:12px;background:rgba(15,12,26,.94);color:#fff;font:700 13px system-ui;cursor:pointer';
+    toggle.onclick = switchLanguage;
+    document.body.appendChild(toggle);
+  }
+  toggle.textContent = appLanguage === 'fa' ? 'English' : 'فارسی';
+  toggle.style.left = appLanguage === 'fa' ? '12px' : 'auto';
+  toggle.style.right = appLanguage === 'fa' ? 'auto' : '12px';
+}
+function switchLanguage(){
+  appLanguage = appLanguage === 'fa' ? 'en' : 'fa';
+  localStorage.setItem('miniMafiaLanguage', appLanguage);
+  const rerender = {
+    home: showHome, setup: renderSetup, names: renderNames,
+    roleReveal: () => showRoleCard(game.order[game.orderIndex]),
+    nightBegin: prepareNight
+  };
+  if (rerender[currentScreen]) rerender[currentScreen]();
+  else {
+    const card = document.getElementById('card');
+    if (card) card.innerHTML = translateMarkup(card.innerHTML);
+  }
+  applyLanguageShell();
+}
+
 function renderInto(html){
-  document.getElementById('card').innerHTML = html;
+  document.getElementById('card').innerHTML = translateMarkup(html);
+  applyLanguageShell();
 }
 
 /* Persian narrator: uses a locally installed fa-IR browser voice when available.
    If no Persian voice exists, the Persian caption remains visible as a fallback. */
 let narratorCaptionTimer = null;
 function narrateFa(message){
+  const EN = {
+    'شب شماره 1 آغاز شد. لطفاً سکوت را رعایت کنید و تلفن را طبق نوبت جابه‌جا کنید.':'Night 1 has begun. Please remain quiet and pass the phone in turn.',
+    'روز آغاز شد. زمان گفت‌وگو و بررسی نظرات بازیکنان است.':'The day has begun. It is time to discuss and examine the players’ claims.',
+    'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.',
+    'رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.':'The vote ended without a final selection. The game continues.'
+  };
+  const spokenMessage = appLanguage === 'en' ? (EN[message] || message) : message;
   let caption = document.getElementById('narratorCaption');
   if (!caption){
     caption = document.createElement('div');
     caption.id = 'narratorCaption';
     caption.setAttribute('role', 'status');
     caption.setAttribute('aria-live', 'polite');
-    caption.style.cssText = 'position:fixed;z-index:9999;left:12px;right:12px;bottom:14px;max-width:680px;margin:auto;padding:12px 16px;border:1px solid rgba(139,92,246,.55);border-radius:14px;background:rgba(12,10,22,.96);color:#f3f1ea;text-align:center;direction:rtl;font:600 14px/1.8 system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.4)';
+    caption.style.cssText = 'position:fixed;z-index:9999;left:12px;right:12px;bottom:14px;max-width:680px;margin:auto;padding:12px 16px;border:1px solid rgba(139,92,246,.55);border-radius:14px;background:rgba(12,10,22,.96);color:#f3f1ea;text-align:center;direction:' + (appLanguage === 'fa' ? 'rtl' : 'ltr') + ';font:600 14px/1.8 system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.4)';
     document.body.appendChild(caption);
   }
-  caption.textContent = message;
+  caption.textContent = spokenMessage;
   caption.style.display = 'block';
   clearTimeout(narratorCaptionTimer);
   narratorCaptionTimer = setTimeout(() => { caption.style.display = 'none'; }, 6500);
 
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
   const voices = window.speechSynthesis.getVoices();
-  const faVoice = voices.find(v => /^fa([_-]|$)/i.test(v.lang));
-  if (!faVoice) return;
+  const wantedVoice = voices.find(v => appLanguage === 'fa' ? /^fa([_-]|$)/i.test(v.lang) : /^en([_-]|$)/i.test(v.lang));
+  if (!wantedVoice) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(message);
-  utterance.lang = 'fa-IR';
-  utterance.voice = faVoice;
+  utterance.lang = appLanguage === 'fa' ? 'fa-IR' : 'en-US';
+  utterance.voice = wantedVoice;
   utterance.rate = 0.92;
   utterance.pitch = 0.95;
   window.speechSynthesis.speak(utterance);
@@ -1508,7 +1620,7 @@ function handleBack(){
 /* =========================================================================
    INIT
    ========================================================================= */
-document.addEventListener('DOMContentLoaded', showHome);
+document.addEventListener('DOMContentLoaded', () => { showHome(); applyLanguageShell(); });
 </script>
 </body>
 </html>
