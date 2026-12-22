@@ -70,10 +70,11 @@
 
   function evaluateGodfatherWinner(players, nostradamusAlignment) {
     const counts = countFactions(players);
-    if (counts.mafia === 0 && (counts.independent === 0 || nostradamusAlignment === "town")) return "town";
-    if (counts.independent === 0 && counts.mafia > 0 && counts.mafia >= counts.town) return "mafia";
-    if (counts.independent === 1 && nostradamusAlignment === "mafia" && counts.mafia > 0 && counts.mafia + 1 >= counts.town) return "mafia";
-    if (counts.independent === 1 && nostradamusAlignment === "town" && counts.mafia === 0) return "town";
+    if (counts.independent > 0 && !["town", "mafia"].includes(nostradamusAlignment)) return null;
+    const townTotal = counts.town + (nostradamusAlignment === "town" ? counts.independent : 0);
+    const mafiaTotal = counts.mafia + (nostradamusAlignment === "mafia" ? counts.independent : 0);
+    if (mafiaTotal === 0) return "town";
+    if (mafiaTotal >= townTotal) return "mafia";
     return null;
   }
 
