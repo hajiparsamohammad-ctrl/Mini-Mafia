@@ -35,14 +35,49 @@
     ]
   };
 
+
+  const zodiac = {
+    id: "zodiac",
+    name: "زودیاک",
+    ruleset: "zodiac-three-faction-draft",
+    minPlayers: 10,
+    maxPlayers: 15,
+    recommendedPlayers: 12,
+    factions: ["town", "mafia", "independent"],
+    roles: [
+      { id: "al_capone", name: "آل‌کاپن", team: "mafia", abilities: ["team_lead"], uses: {}, order: 10, description: "رهبر تیم مافیا." },
+      { id: "magician", name: "شعبده‌باز", team: "mafia", abilities: ["block"], uses: {}, order: 10, description: "توانایی یک بازیکن را برای یک مرحله مسدود می‌کند." },
+      { id: "mafia_member", name: "عضو مافیا", team: "mafia", abilities: [], uses: {}, order: 10, description: "عضو تیم مافیا." },
+      { id: "doctor", name: "پزشک", team: "town", abilities: ["protect"], uses: { self_protect: 1 }, order: 30, description: "از یک بازیکن محافظت می‌کند؛ محافظت از خودش محدود است." },
+      { id: "detective", name: "کارآگاه", team: "town", abilities: ["investigate"], uses: { investigate: 1 }, order: 40, description: "یک‌بار می‌تواند وضعیت گروهی یک بازیکن را بررسی کند." },
+      { id: "protector", name: "محافظ", team: "town", abilities: ["passive_protect"], uses: {}, order: 20, description: "نقش پشتیبان شهروندان با اثر حفاظتی غیرفعال." },
+      { id: "ocean", name: "اوشن", team: "town", abilities: ["form_alliance"], uses: { form_alliance: 2 }, order: 50, description: "در دو نوبت می‌تواند با یک بازیکن آشنا شود." },
+      { id: "zodiac", name: "زودیاک", team: "independent", abilities: ["independent_win"], uses: {}, order: 20, description: "نقش مستقل با شرط پیروزی جداگانه و مرحله پایانی ویژه." },
+      { id: "citizen", name: "شهروند ساده", team: "town", abilities: [], uses: {}, order: 99, description: "عضو عادی تیم شهروندان." }
+    ],
+    nightOrder: [
+      { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["al_capone", "magician", "mafia_member"] },
+      { order: 20, id: "zodiac", label: "زودیاک", roleIds: ["zodiac"] },
+      { order: 30, id: "doctor", label: "پزشک", roleIds: ["doctor"] },
+      { order: 40, id: "detective", label: "کارآگاه", roleIds: ["detective"] },
+      { order: 50, id: "ocean", label: "اوشن", roleIds: ["ocean"] }
+    ],
+    notes: [
+      "این دک یک چیدمان شروع قابل ویرایش برای ۱۰ تا ۱۵ نفر است.",
+      "نقش‌های ویژه در این نسخه به‌صورت دستی توسط گرداننده مدیریت می‌شوند.",
+      "شرایط برد سه گروه و انتخاب مرحله پایانی در موتور سناریو پیاده‌سازی شده است."
+    ]
+  };
+
   function getScenario(id) {
     if (id === "godfather") return godfather;
+    if (id === "zodiac") return zodiac;
     return null;
   }
 
   function buildDeck(id, playerCount) {
     const scenario = getScenario(id);
-    if (!scenario || !Number.isInteger(playerCount) || playerCount < scenario.minPlayers || playerCount > 35) return null;
+    if (!scenario || !Number.isInteger(playerCount) || playerCount < scenario.minPlayers || playerCount > (scenario.maxPlayers || 35)) return null;
     const fixed = scenario.roles.filter(role => role.id !== "citizen");
     if (playerCount < fixed.length) return null;
     const deck = fixed.concat(Array.from({ length: playerCount - fixed.length }, () => scenario.roles.find(role => role.id === "citizen")));
@@ -65,6 +100,29 @@
       independent: alive.filter(player => player.role.team === "independent").length,
       alive: alive.length
     };
+  }
+
+  function evaluateZodiacWinner(players, chaosChoice = null) {
+    const counts = countFactions(players);
+    const zodiacAlive = counts.independent > 0;
+    if (!zodiacAlive) {
+      if (counts.mafia === 0) return "town";
+      if (counts.mafia >= counts.town) return "mafia";
+      return null;
+    }
+    if (counts.town === 0 && counts.mafia === 0) return "zodiac";
+    if (counts.alive === 3) {
+      if (counts.mafia === 2 && counts.town === 0) return "zodiac";
+      if (counts.town === 2 && counts.mafia === 0) {
+        if (chaosChoice === "town") return "town";
+        if (chaosChoice === "zodiac") return "zodiac";
+      }
+      if (counts.town === 1 && counts.mafia === 1) {
+        if (chaosChoice === "mafia") return "mafia";
+        if (chaosChoice === "zodiac") return "zodiac";
+      }
+    }
+    return null;
   }
 
   function evaluateGodfatherWinner(players, nostradamusAlignment) {
@@ -232,6 +290,7 @@
     getNightOrder,
     countFactions,
     evaluateGodfatherWinner,
+    evaluateZodiacWinner,
     resolveGodfatherNight
   });
 })(typeof window !== "undefined" ? window : globalThis);
