@@ -645,3 +645,88 @@ test("Citizen Kane's scheduled exit runs at the beginning of the next day and on
   const repeated=engine.resolvePendingKaneExit(morning.players,pending,3);
   assert.equal(repeated.exitedPlayerId,null);
 });
+
+
+test("Godfather role deck gives Leon two special actions", () => {
+  const deck=engine.buildDeck("godfather",11);
+  const leon=deck.find(role=>role.id==="leon");
+  assert.ok(leon);
+  assert.equal(leon.uses.professional_strike,2);
+});
+
+test("Leon removes a Mafia member and consumes one special action", () => {
+  const players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"s",alive:true,role:{id:"saul",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveGodfatherNight(players,{leonTargetId:"s"},{round:1});
+  assert.equal(result.players.find(p=>p.id==="s").alive,false);
+  assert.equal(result.players.find(p=>p.id==="l").alive,true);
+  assert.equal(result.players.find(p=>p.id==="l").abilityUses.professional_strike,1);
+  assert.ok(result.events.some(event=>event.type==="leon_success"&&event.targetId==="s"));
+});
+
+test("Godfather armor absorbs Leon's first action but not the second", () => {
+  let players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"s",alive:true,role:{id:"saul",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const first=engine.resolveGodfatherNight(players,{leonTargetId:"g"},{round:1});
+  players=first.players;
+  assert.equal(players.find(p=>p.id==="g").alive,true);
+  assert.equal(players.find(p=>p.id==="g").godfatherArmorUsed,true);
+  assert.equal(players.find(p=>p.id==="l").abilityUses.professional_strike,1);
+  const second=engine.resolveGodfatherNight(players,{leonTargetId:"g"},{round:2});
+  assert.equal(second.players.find(p=>p.id==="g").alive,false);
+  assert.equal(second.players.find(p=>p.id==="l").alive,true);
+  assert.equal(second.players.find(p=>p.id==="l").abilityUses.professional_strike,2);
+});
+
+test("Leon is eliminated after targeting a non-Mafia player", () => {
+  const players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"k",alive:true,role:{id:"citizen_kane",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveGodfatherNight(players,{leonTargetId:"c"},{round:1});
+  assert.equal(result.players.find(p=>p.id==="l").alive,false);
+  assert.equal(result.players.find(p=>p.id==="c").alive,true);
+  assert.ok(result.events.some(event=>event.type==="leon_misfire"));
+});
+
+test("Handcuff prevents Leon's special action without consuming a use", () => {
+  const players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,handcuffedUntilRound:2,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"k",alive:true,role:{id:"citizen_kane",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveGodfatherNight(players,{leonTargetId:"c"},{round:2});
+  assert.equal(result.players.find(p=>p.id==="l").alive,true);
+  assert.equal(result.players.find(p=>p.id==="l").abilityUses.professional_strike,undefined);
+  assert.equal(result.players.find(p=>p.id==="c").alive,true);
+});
+
+test("Doctor protection cancels Leon's effect on a Mafia target", () => {
+  const players=[
+    {id:"g",alive:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"l",alive:true,role:{id:"leon",team:"town",uses:{professional_strike:2}},abilityUses:{}},
+    {id:"d",alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"k",alive:true,role:{id:"citizen_kane",team:"town"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveGodfatherNight(players,{doctorTargetId:"g",leonTargetId:"g"},{round:1});
+  assert.equal(result.players.find(p=>p.id==="g").alive,true);
+  assert.equal(result.players.find(p=>p.id==="l").alive,true);
+  assert.ok(result.events.some(event=>event.type==="saved"&&event.source==="leon"));
+});
+

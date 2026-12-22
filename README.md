@@ -53,3 +53,8 @@ Serve this directory over HTTP (for example, with any static file server) and op
 ## Privacy and project boundaries
 
 Game state is stored in the browser's local storage. No server, Supabase, or external database is used. This project is separate from NOTO.
+
+## Latest role automation note
+
+- Leon's two-use special action is integrated into the Godfather night panel and covered by engine tests. The implementation follows one documented public rules variant; exact Mafia Plus parity and every cross-role edge case remain unverified.
+
