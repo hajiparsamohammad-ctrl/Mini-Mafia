@@ -43,7 +43,8 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 - Added the role list, faction definitions, ability metadata, and ordered first-night / regular-night sequence.
 - Integrated the Godfather deck into setup and private role reveal.
 - Added a first-night alignment control for Nostradamus and connected the Godfather faction-aware winner evaluator.
-- Added faction counting and automated tests for role composition, player-count scaling, night order, faction counts, and alignment-aware winner checks.
+- Added faction counting and automated tests for role composition, player-count scaling, night order, faction counts, alignment-aware winner checks, and abstract night-action resolution.
+- Added a pure night resolver covering the main role-action categories; the next task is to connect its inputs and results to the moderator UI.
 - Expanded GitHub Actions to syntax-check the engine and run the Node test suite.
 
 ### Source basis and rule caveats
