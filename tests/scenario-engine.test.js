@@ -105,3 +105,59 @@ test("Saul recruitment is limited to a simple citizen after a mafia exit", () =>
   const accepted = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "recruit", targetId: "c" } }, { mafiaPreviouslyEliminated: true });
   assert.equal(accepted.players.find(p => p.id === "c").role.team, "mafia");
 });
+
+
+test("Nostradamus does not change mafia-town parity after choosing a side", () => {
+  const players = [
+    { alive: true, role: { id: "citizen", team: "town" } },
+    { alive: true, role: { id: "godfather", team: "mafia" } },
+    { alive: true, role: { id: "nostradamus", team: "independent" } }
+  ];
+  assert.equal(engine.evaluateGodfatherWinner(players, "mafia"), "mafia");
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "mafia");
+});
+
+test("Nostradamus is counted as town in intro information", () => {
+  const players = [
+    { id: "n", alive: true, role: { id: "nostradamus", team: "independent", uses: { intro_scan: 1 } }, abilityUses: {} },
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" } },
+    { id: "s", alive: true, role: { id: "saul", team: "mafia" } },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "c"] }, { round: 1 });
+  assert.equal(result.reports.nostradamus.mafiaCount, 1);
+});
+
+test("Sixth Sense slaying cannot be undone by Constantine", () => {
+  const players = [
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia", uses: { sixth_sense: 1 } }, abilityUses: {} },
+    { id: "c", alive: true, role: { id: "constantine", team: "town", uses: { revive: 1 } }, abilityUses: {} },
+    { id: "t", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const slain = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "sixth_sense", targetId: "t", guessedRoleId: "citizen" } });
+  assert.equal(slain.players.find(p => p.id === "t").slashed, true);
+  const revived = engine.resolveGodfatherNight(slain.players, { constantineTargetId: "t" }, { round: 2 });
+  assert.equal(revived.players.find(p => p.id === "t").alive, false);
+});
+
+test("Leon action eliminates mafia but a wrong town target removes Leon", () => {
+  const players = [
+    { id: "l", alive: true, role: { id: "leon", team: "town", uses: { night_challenge: 2, vest: 1 } }, abilityUses: {} },
+    { id: "m", alive: true, role: { id: "saul", team: "mafia" } },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const correct = engine.resolveGodfatherNight(players, { leonTargetId: "m" });
+  assert.equal(correct.players.find(p => p.id === "m").alive, false);
+  const wrong = engine.resolveGodfatherNight(players, { leonTargetId: "c" });
+  assert.equal(wrong.players.find(p => p.id === "l").alive, false);
+});
+
+test("Saul consumes the one-time recruitment attempt on an incorrect citizen-role guess", () => {
+  const players = [
+    { id: "s", alive: true, role: { id: "saul", team: "mafia", uses: { recruit_simple_town: 1 } }, abilityUses: {} },
+    { id: "k", alive: true, role: { id: "citizen_kane", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "recruit", targetId: "k" } }, { mafiaPreviouslyEliminated: true });
+  assert.equal(result.players.find(p => p.id === "k").role.team, "town");
+  assert.equal(result.players.find(p => p.id === "s").abilityUses.recruit_simple_town, 1);
+});
