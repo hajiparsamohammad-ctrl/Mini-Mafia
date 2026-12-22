@@ -966,8 +966,9 @@ function setScenario(value){
 
 function renderSetup(){
   clampSetup();
-  const civ = civilianCount();
-  const valid = civ >= 0 && (game.numMafia + (game.doctorEnabled?1:0)) < game.numPlayers;
+  const deck = scenarioRoleDeck(game.scenario);
+  const civ = deck ? game.numPlayers - deck.filter(r => r !== 'civilian').length : civilianCount();
+  const valid = game.scenario !== 'classic' || (civ >= 0 && (game.numMafia + (game.doctorEnabled?1:0)) < game.numPlayers);
   renderInto(`
     <div class="eyebrow">Step 1</div>
     <h2 class="screen-title">Game Setup</h2>
@@ -976,8 +977,8 @@ function renderSetup(){
       <span class="field-label">Scenario</span>
       <select class="timer-select" style="width:100%;margin-top:8px;" onchange="setScenario(this.value)">
         <option value="classic" ${game.scenario==='classic'?'selected':''}>Classic</option>
-        <option value="godfather" ${game.scenario==='godfather'?'selected':''}>Godfather · پدرخوانده</option>
-        <option value="zodiac" ${game.scenario==='zodiac'?'selected':''}>Zodiac · زودیاک</option>
+        <option value="godfather" ${game.scenario==='godfather'?'selected':''}>Godfather</option>
+        <option value="zodiac" ${game.scenario==='zodiac'?'selected':''}>Zodiac</option>
       </select>
       <p class="screen-sub">${SCENARIO_META[game.scenario].description}</p>
     </div>
@@ -990,7 +991,7 @@ function renderSetup(){
       </div>
     </div>
 
-    <div class="field-block">
+    <div class="field-block" style="${game.scenario==='classic'?'':'display:none'}">
       <span class="field-label">Number of Mafia</span>
       <div class="stepper">
         <button onclick="changeMafia(-1)">−</button>
@@ -999,7 +1000,7 @@ function renderSetup(){
       </div>
     </div>
 
-    <div class="field-block">
+    <div class="field-block" style="${game.scenario==='classic'?'':'display:none'}">
       <span class="field-label">Doctor Role</span>
       <div class="toggle-row">
         <div>
@@ -1013,7 +1014,7 @@ function renderSetup(){
       </div>
     </div>
 
-    <div class="field-block">
+    <div class="field-block" style="${game.scenario==='classic'?'':'display:none'}">
       <span class="field-label">Civilians</span>
       <div class="stepper" style="opacity:0.7;">
         <div class="val" style="width:100%; text-align:center;">${civ} <span style="font-size:0.7rem; color:var(--ink-faint); font-family:ui-sans-serif,system-ui,sans-serif;">(auto)</span></div>
@@ -1260,12 +1261,13 @@ function showNightAction(id){
     bgKey='actionMafia';title='Mafia Team';note='Choose the team target for tonight.';listClass='action-mafia role-tinted';btnClass='btn-mafia';needsTarget=true;
   } else if(ROLE_META[p.role]?.action==='protect'){
     if(!game.settings.allowDoctorSelfSave)candidates=candidates.filter(cid=>cid!==id);
-    if(p.role==='watson' && p.selfSaveUsed)candidates=candidates.filter(cid=>cid!==id);
+    if((p.role==='watson'||(p.role==='doctor'&&game.scenario==='zodiac')) && p.selfSaveUsed)candidates=candidates.filter(cid=>cid!==id);
     bgKey='actionDoctor';note='Choose one player to protect tonight.';listClass='action-doctor';btnClass='btn-doctor';needsTarget=true;
   } else if(ROLE_META[p.role]?.action==='block'){
     candidates=candidates.filter(cid=>cid!==id);
     bgKey='actionMafia';note='Choose one player whose night ability will be blocked.';listClass='action-mafia';btnClass='btn-mafia';needsTarget=true;
   } else if(p.role==='zodiac'){
+    candidates=candidates.filter(cid=>cid!==id);
     if(game.round%2===0){bgKey='actionMafia';note='Even-numbered night: choose one player for your independent action.';needsTarget=true;}
     else {candidates=[];note='Zodiac acts only on even-numbered nights.';}
   } else if(ROLE_META[p.role]?.action==='investigate'){
@@ -1348,14 +1350,14 @@ function resolveNight(){
   if(game.night.zodiacTarget!==null&&game.round%2===0){
     const target=playerById(game.night.zodiacTarget);
     if(target?.role==='guard'){const zodiac=alivePlayers().find(p=>p.role==='zodiac');if(zodiac)deaths.add(zodiac.id);}
-    else if(target&&target.id!==savedId&&game.night.blockedTarget!==target.id)deaths.add(target.id);
+    else if(target&&target.id!==savedId)deaths.add(target.id);
   }
   deaths.forEach(id=>{const p=playerById(id);if(p)p.alive=false;});
   if(deaths.size)lines.push(`<div class="line"><span class="ic">🌙</span><span>${joinNames([...deaths])} left the game during the night.</span></div>`);
   if(!lines.length)lines.push('<div class="line"><span class="ic">🌤️</span><span>No one left the game during the night.</span></div>');
 
   currentScreen = 'morning';
-  const morningSpeech = notSaved.length || savedAndTargeted.length
+  const morningSpeech = deaths.size
     ? 'صبح شد. گزارش شب آماده است. نتیجه را روی صفحه مشاهده کنید.'
     : 'صبح شد. در این شب اتفاقی برای گزارش ثبت نشده است.';
   narrateFa(morningSpeech);
@@ -1364,7 +1366,7 @@ function resolveNight(){
     <div class="eyebrow">Morning · Round ${game.round}</div>
     <h2 class="screen-title">☀️ Morning Has Arrived</h2>
     <div class="narrator-box">${lines.join('')}</div>
-    <p class="action-note">No one is eliminated by a night attack. Discuss and decide together.</p>
+    <p class="action-note">Review the night report, then discuss and vote.</p>
     <button class="btn btn-purple" onclick="startDay()">Continue ›</button>
   `);
 }
@@ -1533,7 +1535,7 @@ function checkWinConditions(){
   // real risk is a wrong vote — so a single wrongly-eliminated Civilian ends
   // the game in Mafia's favor. Keeps the vote genuinely high-stakes even in
   // small games where Mafia would otherwise almost never be able to catch up.
-  const aCivilianWasEliminated = game.settings.mafiaWinsOnCivilianLoss &&
+  const aCivilianWasEliminated = game.scenario === 'classic' && game.settings.mafiaWinsOnCivilianLoss &&
     game.players.some(p => ROLE_META[p.role]?.team === 'town' && !p.alive);
 
   if(game.scenario==='zodiac'&&aliveZodiac&&alive.length===1){game.winner='zodiac';showZodiacWin();}
@@ -1640,7 +1642,7 @@ function newGame(){
     scenario: game.scenario || 'classic',
     numPlayers: game.scenario==='classic'?6:SCENARIO_META[game.scenario].minPlayers, numMafia: 1, doctorEnabled: true,
     players: [], round: 1, order: [], orderIndex: 0, pendingSelection: null,
-    night: { mafiaTargets: {}, doctorSave: null, previousDoctorSave: null },
+    night: { mafiaTargets: {}, doctorSave: null, previousDoctorSave: null, zodiacTarget:null, blockedTarget:null, investigations:{} },
     day: { votes: {} }, lastVoteResult: null, winner: null,
     discussionTimerHandle: null, votingTimerHandle: null, isReplay: false,
   };
