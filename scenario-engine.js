@@ -71,10 +71,10 @@
   function evaluateGodfatherWinner(players, nostradamusAlignment) {
     const counts = countFactions(players);
     if (counts.independent > 0 && !["town", "mafia"].includes(nostradamusAlignment)) return null;
-    const townTotal = counts.town + (nostradamusAlignment === "town" ? counts.independent : 0);
-    const mafiaTotal = counts.mafia + (nostradamusAlignment === "mafia" ? counts.independent : 0);
-    if (mafiaTotal === 0) return "town";
-    if (mafiaTotal >= townTotal) return "mafia";
+    // Nostradamus remains an independent player for parity, even after choosing a side.
+    // The chosen side only determines whether Nostradamus shares that side's eventual win.
+    if (counts.mafia === 0) return "town";
+    if (counts.mafia >= counts.town) return "mafia";
     return null;
   }
 
@@ -110,16 +110,26 @@
     const constantine = findRole(next, "constantine");
     const godfatherPlayer = findRole(next, "godfather");
     const saul = findRole(next, "saul");
+    const leon = findRole(next, "leon");
+    const nostradamus = findRole(next, "nostradamus");
     const blockedIds = new Set();
     const protectedIds = new Set();
     let nextMatadorTargetId = options.previousMatadorTargetId ?? null;
+    const eliminate = (target, source, slashed = false) => {
+      target.alive = false;
+      target.eliminatedRound = round;
+      target.eliminationPhase = "night";
+      target.eliminationSource = source;
+      target.slashed = slashed;
+      events.push({ type: "eliminated", targetId: target.id, source });
+    };
 
     if (matador && actions.matadorTargetId != null) {
       if (actions.matadorTargetId === options.previousMatadorTargetId) {
         events.push({ type: "invalid", message: "Matador cannot repeat the previous target." });
       } else {
         const target = byId(actions.matadorTargetId);
-        if (target && target.alive) {
+        if (target && target.alive && target.id !== matador.id) {
           blockedIds.add(target.id);
           nextMatadorTargetId = target.id;
           events.push({ type: "blocked", targetId: target.id });
@@ -142,61 +152,74 @@
     const choice = actions.mafiaChoice || null;
     if (choice && choice.mode === "eliminate" && choice.targetId != null) {
       const target = byId(choice.targetId);
-      if (target && target.alive) {
-        const armorAvailable = target.role.id === "godfather" && consume(target, "night_armor", 1);
-        if (protectedIds.has(target.id) || armorAvailable) {
+      if (target && target.alive && target.role.team !== "mafia") {
+        const leonVest = target.role.id === "leon" && consume(target, "vest", 1);
+        if (protectedIds.has(target.id) || leonVest || target.role.id === "nostradamus") {
           events.push({ type: "saved", targetId: target.id });
         } else {
-          target.alive = false;
-          target.eliminatedRound = round;
-          target.eliminationPhase = "night";
-          events.push({ type: "eliminated", targetId: target.id, source: "mafia" });
+          eliminate(target, "mafia");
         }
       }
     } else if (choice && choice.mode === "sixth_sense" && choice.targetId != null && godfatherPlayer && !blockedIds.has(godfatherPlayer.id)) {
       const target = byId(choice.targetId);
       if (target && target.alive && consume(godfatherPlayer, "sixth_sense", 1)) {
         if (target.role.id === choice.guessedRoleId) {
-          target.alive = false;
-          target.eliminatedRound = round;
-          target.eliminationPhase = "night";
-          events.push({ type: "eliminated", targetId: target.id, source: "sixth_sense" });
+          eliminate(target, "sixth_sense", true);
         } else {
           events.push({ type: "special_guess_missed", targetId: target.id });
         }
       }
     } else if (choice && choice.mode === "recruit" && choice.targetId != null && saul && !blockedIds.has(saul.id)) {
       const target = byId(choice.targetId);
-      const mafiaPreviouslyEliminated = options.mafiaPreviouslyEliminated === true;
-      if (target && target.alive && mafiaPreviouslyEliminated && target.role.id === "citizen" && consume(saul, "recruit_simple_town", 1)) {
-        target.role = { ...target.role, id: "recruited_citizen", team: "mafia", name: "شهروند جذب‌شده" };
-        events.push({ type: "recruited", targetId: target.id });
+      if (options.mafiaPreviouslyEliminated === true && consume(saul, "recruit_simple_town", 1)) {
+        if (target && target.alive && target.role.id === "citizen") {
+          target.role = { ...target.role, id: "recruited_citizen", team: "mafia", name: "شهروند جذب‌شده" };
+          events.push({ type: "recruited", targetId: target.id });
+        } else {
+          events.push({ type: "invalid", message: "Recruitment failed; the one-time attempt was consumed." });
+        }
       } else {
         events.push({ type: "invalid", message: "Recruitment conditions were not met." });
+      }
+    }
+
+    if (leon && actions.leonTargetId != null && !blockedIds.has(leon.id) && consume(leon, "night_challenge", 2)) {
+      const target = byId(actions.leonTargetId);
+      if (target && target.alive && target.id !== leon.id) {
+        if (target.role.id === "nostradamus") {
+          events.push({ type: "special_no_effect", targetId: target.id });
+        } else if (target.role.team === "mafia") {
+          const godfatherVest = target.role.id === "godfather" && consume(target, "night_armor", 1);
+          if (godfatherVest || protectedIds.has(target.id)) events.push({ type: "saved", targetId: target.id });
+          else eliminate(target, "leon");
+        } else {
+          eliminate(leon, "leon_mistake");
+        }
       }
     }
 
     if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
       const target = byId(actions.kaneTargetId);
       if (target && target.alive && consume(kane, "investigate_mafia", 1)) {
-        reports.kane = { targetId: target.id, result: target.role.team === "mafia" };
+        const isMafia = target.role.team === "mafia" && target.role.id !== "godfather";
+        reports.kane = { targetId: target.id, result: isMafia, publicReveal: isMafia };
       }
     }
 
     if (constantine && actions.constantineTargetId != null && !blockedIds.has(constantine.id)) {
       const target = byId(actions.constantineTargetId);
-      if (target && !target.alive && target.eliminationPhase === "night" && target.eliminatedRound < round && consume(constantine, "revive", 1)) {
+      if (target && !target.alive && !target.slashed && !target.roleRevealed && consume(constantine, "revive", 1)) {
         target.alive = true;
         delete target.eliminatedRound;
         delete target.eliminationPhase;
+        delete target.eliminationSource;
         events.push({ type: "revived", targetId: target.id });
-      } else {
+      } else if (target) {
         events.push({ type: "invalid", message: "The selected player is not eligible for revival." });
       }
     }
 
     if (round === 1 && actions.nostradamusScanIds) {
-      const nostradamus = findRole(next, "nostradamus");
       const ids = [...new Set(actions.nostradamusScanIds)];
       if (nostradamus && ids.length === 3 && ids.every(id => {
         const target = byId(id);
@@ -204,7 +227,7 @@
       }) && consume(nostradamus, "intro_scan", 1)) {
         reports.nostradamus = {
           selectedIds: ids,
-          mafiaCount: ids.filter(id => byId(id).role.team === "mafia").length
+          mafiaCount: ids.filter(id => byId(id).role.team === "mafia" && byId(id).role.id !== "godfather").length
         };
       }
     }
