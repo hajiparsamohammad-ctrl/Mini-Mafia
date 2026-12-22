@@ -25,55 +25,42 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 9. QA: unit tests for role assignment, phase transitions, action resolution, voting ties, undo/redo, and win conditions; then browser playthrough.
 
 ## Source audit (2026-12-22)
-- `saeidtf/mafia`: MIT license and a modular React/TypeScript architecture with role/scenario configuration, Zustand state, routes, and game-flow utilities. It is the strongest license-cleared codebase inspected so far, but it is not ready to import unchanged. The current night-action lifecycle appears inconsistent: resolved actions are moved out of the pending-action list, while the day transition processes the pending list. Role assignment also needs validation and unbiased shuffling. A deeper test/build audit is required before reuse.
-- `UttaraPraveen/The-Mafia-Game`: README and MIT license are present, but the source paths described by its README could not be retrieved from the repository, so it is not currently a usable code base.
-- `ahmadhajji/mafia-game`: useful pass-and-play feature reference, but no license file was found; do not copy its code unless the author provides permission or a suitable license.
-- `dancheskus/mafia`: close functional reference for moderator workflow, but no license file was found; do not copy its code unless the author provides permission or a suitable license.
-
-## Next actions
-1. Inspect the remaining game-flow and win-condition modules in the MIT-licensed candidate.
-2. Verify its latest CI/build/test status and inspect known defects.
-3. Decide whether to adapt it or use it only as an architectural reference.
-4. If selected, import source with its MIT license and attribution, then repair core logic before UI expansion.
-5. Implement the Mafia Plus-inspired workflow incrementally and test each milestone.
-
-
-## Latest work update (2026-12-22)
-- Confirmed the source repository contains 81 tracked files (about 323 KB), 42 role definitions, and 5 predefined scenarios.
-- Confirmed the source uses React 18, Vite, TypeScript, Zustand, and TanStack Router; package scripts include dev, build, preview, and lint.
-- Started the Git-object import into this repository. GitHub rejected the cross-repository tree operation because referenced source blobs are not all present in the destination repository. No import commit was made and the rebuild branch head remains unchanged at the audit-plan commit. This is a transfer limitation, not a build/test result.
-- Next transfer method must explicitly recreate missing blobs in the destination, or use a local Git clone/import workflow. Do not claim source import or build verification until completed.
-
+- `saeidtf/mafia`: MIT-licensed React/TypeScript architecture with role/scenario configuration, Zustand state, routes, and game-flow utilities. It was inspected as a reference but not imported.
+- Other candidate repositories had no confirmed license or were not retrievable; their code was not copied.
 
 ## Rebuild implementation update (2026-12-22)
 
-The legacy screen and game script on this rebuild branch have now been replaced with a fresh Persian-first implementation. The independent implementation does not import the previously inspected third-party candidate; the failed cross-repository blob transfer remains a historical audit note only.
-
-### Implemented
+### Existing UI
 - Responsive dark moderator UI, Persian RTL default, English toggle.
 - 4–35 player setup, names, seat ordering, random/manual role-slot assignment.
 - Private pass-and-play role reveal.
 - Moderator-managed night, discussion, voting, elimination, tie detection, status board, event log, undo, and timer.
 - Browser speech synthesis for Persian/English with visible-caption fallback.
 - Local browser storage for roster and game snapshots.
-- Service-worker cache version bumped for the new app.
 
-### Verified
-- GitHub Actions run 51111248148 succeeded.
-- node --check app.js passed.
-- manifest.webmanifest JSON parsing passed.
-- Required app-file checks passed.
+### New ruleset foundation
+- Added `scenario-engine.js` with role metadata for the 11-player Godfather / Nostradamus variant.
+- Added the role list, faction definitions, ability metadata, and ordered first-night / regular-night sequence.
+- Added faction counting and preliminary win evaluation that keeps the independent faction distinct.
+- Added `tests/scenario-engine.test.js` covering role composition, player-count scaling, night order, faction counts, and a winner-evaluation case.
+- Expanded GitHub Actions to syntax-check the engine and run the Node test suite.
+
+### Source basis and rule caveats
+- The Godfather baseline uses the 11-player composition and night sequence documented by WhiteShow: https://whiteshow.online/scenarios/godfather
+- Additional exceptions were cross-checked against the Mafia Farid scenario guide: https://mafia.farid.one/scenario-pedar-khande
+- Public guides vary on some details. The ruleset is explicitly versioned and ambiguous interactions are not silently treated as universal rules.
+- Zodiac remains separate until its exact variant and edge cases are locked.
 
 ### Still incomplete
-- Godfather and Zodiac role decks are simplified setup templates, not full verified scenario engines.
-- Role-by-role night action queue and interaction resolution are not implemented.
-- Zodiac's independent third faction and exact endgame rules are not implemented in the game engine. Public rule guides differ on some endgame details, so the selected variant must be explicit before implementation.
+- The new Godfather ruleset is not yet connected to the existing role-reveal and moderator screens.
+- Full interactive role action queue, action resolution, ability blocking/protection/revival interactions, and all victory edge cases are pending.
+- Zodiac's role deck, action queue, faction alliances, and win conditions are pending.
 - No real browser/mobile playthrough or device voice test has been completed.
-- Automatic resume after a full page reload remains unverified.
+- No Android APK has been produced.
 
 ### Next implementation priority
-1. Select and document one exact Godfather ruleset and one exact Zodiac ruleset.
-2. Implement role data and night action queues as data-driven systems.
-3. Implement independent-faction win conditions and edge cases.
-4. Add scenario/gameplay tests and perform browser/mobile QA.
-5. Only then consider the build release-ready.
+1. Integrate the Godfather data model into setup, role reveal, night action UI, and endgame checks.
+2. Add action-resolution tests for each role and all interaction combinations.
+3. Lock and implement the selected Zodiac variant.
+4. Improve Persian narration, then perform browser/mobile QA.
+5. Build and verify the Android package only after gameplay QA.
