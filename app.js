@@ -72,7 +72,7 @@ function startGame(){
  if(n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||(scenario!=="godfather"&&scenario!=="zodiac"&&(team<1||team>=n))){toast(tr("invalid"));return}
  const deck=rolePool(scenario,n,team);if(!deck||deck.length!==n){toast(lang==="fa"?"برای ترکیب مرجع پدرخوانده حداقل ۱۱ بازیکن لازم است.":"The reference Godfather setup requires at least 11 players.");return}let assigned;if($("assignment").value==="random")assigned=shuffle(deck);else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
  clearSavedGame();
- game={scenario,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false,dayCandidates:[],defenseIndex:0,revoteCandidates:null,voteRecords:{},voteRound:"initial",dayResultResolved:false,lastMoveDeckRemaining:scenario==="godfather"?window.MiniMafiaEngine.LAST_MOVE_CARDS.map(card=>card.id):[],pendingLastMovePlayerId:null,lastMoveCardId:null,lastMoveResolved:false,lastMoveHistory:[]};
+ game={scenario,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false,dayCandidates:[],defenseIndex:0,revoteCandidates:null,voteRecords:{},voteRound:"initial",dayResultResolved:false,lastMoveDeckRemaining:scenario==="godfather"?window.MiniMafiaEngine.LAST_MOVE_CARDS.map(card=>card.id):[],pendingLastMovePlayerId:null,lastMoveCardId:null,lastMoveResolved:false,lastMoveHistory:[],speakerDurationSeconds:60};
  undoStack=[];log(tr("started"));log(tr("roleAssigned"));save();$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=$("scenario").selectedOptions[0].text;showReveal();renderGame();
 }
 function showReveal(){$("revealPanel").classList.remove("hidden");$("boardPanel").classList.add("hidden");$("resultPanel").classList.add("hidden");const p=game.players[game.revealIndex];$("revealPlayer").textContent=p.name+" · "+tr("seat")+" "+p.seat;$("roleInfo").classList.add("hidden");$("revealBtn").classList.remove("hidden");$("nextRevealBtn").classList.add("hidden")}
@@ -255,12 +255,13 @@ function renderSpeakerPanel(){
  if(!Array.isArray(game.speakerOrder)||game.speakerOrderRound!==game.round){
   game.speakerOrder=game.players.filter(p=>p.alive).sort((a,b)=>a.seat-b.seat).map(p=>p.id);
   game.speakerOrderRound=game.round;game.speakerIndex=-1;game.speakerSkippedIds=[];
-  save();
  }
+ if(![30,45,60,90,120].includes(game.speakerDurationSeconds))game.speakerDurationSeconds=60;
  const order=game.speakerOrder,index=Number.isInteger(game.speakerIndex)?game.speakerIndex:-1;
  const currentId=index>=0&&index<order.length?order[index]:null;
  const current=game.players.find(p=>p.id===currentId);
  const done=index>=order.length;
+ const durationOptions=[30,45,60,90,120].map(value=>'<option value="'+value+'" '+(game.speakerDurationSeconds===value?"selected":"")+'>'+value+' '+(lang==="fa"?"ثانیه":"sec")+'</option>').join("");
  const chips=order.map((id,i)=>{
   const p=game.players.find(x=>x.id===id);if(!p)return "";
   const skipped=(game.speakerSkippedIds||[]).includes(id);
@@ -273,7 +274,8 @@ function renderSpeakerPanel(){
  panel.innerHTML='<h3>'+(lang==="fa"?"ترتیب صحبت روز":"Day speaking order")+'</h3>'+
   '<p class="speaker-current">'+(current?(lang==="fa"?"نوبت صحبت: ":"Current speaker: ")+esc(current.name):done?(lang==="fa"?"همهٔ نوبت‌های مجاز تمام شده‌اند.":"All eligible speaking turns are complete."):(lang==="fa"?"برای آغاز، نوبت بعدی را بزن.":"Press next to begin the speaking order."))+'</p>'+
   '<div class="speaker-queue">'+chips+'</div>'+
-  '<div class="speaker-actions"><span class="fineprint">'+(lang==="fa"?"بازیکنان ساکت‌شده خودکار از صف عبور داده می‌شوند.":"Silenced players are automatically skipped.")+'</span>'+
+  '<div class="speaker-actions"><label class="speaker-duration"><span>'+(lang==="fa"?"زمان هر نوبت":"Time per turn")+'</span><select id="speakerDuration">'+durationOptions+'</select></label>'+
+  '<span class="fineprint">'+(lang==="fa"?"بازیکنان ساکت‌شده خودکار از صف عبور داده می‌شوند.":"Silenced players are automatically skipped.")+'</span>'+
   '<button id="nextSpeakerBtn" class="btn primary" '+(done?"disabled":"")+'>'+(done?(lang==="fa"?"گفت‌وگو تکمیل شد":"Discussion complete"):index<0?(lang==="fa"?"شروع نوبت صحبت":"Start speaking"): (lang==="fa"?"نفر بعدی":"Next speaker"))+'</button></div>';
 }
 function advanceDiscussionSpeaker(){
@@ -282,6 +284,8 @@ function advanceDiscussionSpeaker(){
  if(!result.ok){toast(result.error);return}
  if(result.done&&result.state.speakerIndex===game.speakerIndex){toast(lang==="fa"?"نوبت‌های صحبت قبلاً تمام شده‌اند.":"Speaking turns are already complete.");return}
  snapshot();game=result.state;
+ stopTimer();
+ if(result.currentSpeakerId){seconds=game.speakerDurationSeconds;updateTimer();startTimer()}
  result.skippedIds.forEach(id=>{
   const p=game.players.find(x=>x.id===id);
   if(p)log(lang==="fa"?p.name+" به‌دلیل سکوت از نوبت صحبت عبور داده شد.":p.name+" was skipped because of silence.");
@@ -467,6 +471,7 @@ function changePhase(){
   if(current==="voting"){const win=checkWinner();if(win){game.winner=win;showWinner();return}}
   snapshot();
  }
+ if(current==="discussion")stopTimer();
  const target=current==="night"?"discussion":current==="discussion"?"nomination":"night";
  const transition=window.MiniMafiaEngine.transitionPhase(game,target);
  if(!transition.ok){undoStack.pop();toast(transition.error);return}
@@ -594,6 +599,12 @@ $("dayActionsPanel").addEventListener("click",e=>{
  }
 });
 $("speakerPanel").addEventListener("click",e=>{if(e.target.closest("#nextSpeakerBtn"))advanceDiscussionSpeaker()});
+$("speakerPanel").addEventListener("change",e=>{
+ if(e.target.id!=="speakerDuration")return;
+ const value=Number(e.target.value);
+ if(![30,45,60,90,120].includes(value)){toast(lang==="fa"?"زمان انتخاب‌شده معتبر نیست.":"Invalid speaker duration.");return}
+ snapshot();game.speakerDurationSeconds=value;save();
+});
 $("finishWithoutElimination").addEventListener("click",finishWithoutElimination);
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>speakNarration());$("voicePrepareBtn").addEventListener("click",prepareNarrator);$("voiceStopBtn").addEventListener("click",stopNarratorAudio);$("narratorVoice").addEventListener("change",()=>{const labels={voa_man:"صدای مردانه",parisa:"پریسا",mana:"مانا"};narratorStatus("صدای انتخاب‌شده: "+(labels[$("narratorVoice").value]||$("narratorVoice").value))});
 $("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;save();updateTimer()});

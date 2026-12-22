@@ -408,6 +408,9 @@
         return { ok: false, error: "Speaking order state is invalid." };
       }
     }
+    if (state.speakerDurationSeconds !== undefined && ![30,45,60,90,120].includes(state.speakerDurationSeconds)) {
+      return { ok: false, error: "Speaker duration is invalid." };
+    }
     if (state.phase === "last_move") {
       const pending=state.players.find(player=>player.id===state.pendingLastMovePlayerId);
       const restoredByBeautifulMind = pending && pending.alive && state.lastMoveResolved === true && state.lastMoveCardId === "beautiful_mind";

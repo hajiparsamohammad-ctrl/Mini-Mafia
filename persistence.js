@@ -64,6 +64,9 @@
         return { ok: false, error: "Speaking order state is invalid." };
       }
     }
+    if (game.speakerDurationSeconds !== undefined && ![30,45,60,90,120].includes(game.speakerDurationSeconds)) {
+      return { ok: false, error: "Speaker duration is invalid." };
+    }
     if (game.phase === "last_move") {
       const pending = game.players.find(player => player.id === game.pendingLastMovePlayerId);
       const restored = pending && pending.alive && game.lastMoveResolved === true && game.lastMoveCardId === "beautiful_mind";

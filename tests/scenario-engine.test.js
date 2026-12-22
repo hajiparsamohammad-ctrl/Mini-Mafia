@@ -538,3 +538,22 @@ test("discussion cannot advance to nominations until the speaker queue is comple
   assert.equal(engine.transitionPhase(done.state,"nomination").ok,true);
 });
 
+
+test("speaker duration is constrained to supported timer presets", () => {
+  const state = {
+    scenario:"classic",phase:"discussion",round:1,log:[],
+    speakerOrder:["a","b"],speakerOrderRound:1,speakerIndex:-1,speakerSkippedIds:[],
+    speakerDurationSeconds:75,
+    players:[
+      {id:"a",name:"A",seat:1,alive:true,role:{team:"town"}},
+      {id:"b",name:"B",seat:2,alive:true,role:{team:"town"}},
+      {id:"c",name:"C",seat:3,alive:false,role:{team:"town"}},
+      {id:"d",name:"D",seat:4,alive:false,role:{team:"town"}},
+      {id:"e",name:"E",seat:5,alive:false,role:{team:"town"}}
+    ]
+  };
+  assert.equal(engine.validateGameState(state).ok,false);
+  state.speakerDurationSeconds=90;
+  assert.equal(engine.validateGameState(state).ok,true);
+});
+

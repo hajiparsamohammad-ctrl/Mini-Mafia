@@ -325,3 +325,8 @@ body:before{
 .speaker-actions button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:600px){.speaker-actions{align-items:stretch;flex-direction:column}.speaker-actions button{width:100%}}
 
+
+.speaker-duration{display:flex;align-items:center;gap:8px;color:#b8c9cc;font-size:13px}
+.speaker-duration select{min-width:112px;padding:9px 11px;border:1px solid #31535a;border-radius:10px;background:#080e14;color:#e7ffff}
+@media(max-width:600px){.speaker-duration{justify-content:space-between}.speaker-duration select{flex:1}}
+

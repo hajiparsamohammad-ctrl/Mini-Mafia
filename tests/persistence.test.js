@@ -105,3 +105,18 @@ test("speaking order and skipped-player state survive recovery validation", () =
   assert.equal(persistence.validateGame(invalid).ok, false);
 });
 
+
+test("speaker timer duration is saved and only supported presets are accepted", () => {
+  const game = sampleGame(2);
+  game.speakerDurationSeconds = 90;
+  const payload = {
+    game, undoStack: [],
+    timer: { remainingMs: 90000, running: false, deadlineAt: null }
+  };
+  assert.equal(persistence.save(payload).ok, true);
+  assert.equal(persistence.load().payload.game.speakerDurationSeconds, 90);
+  const invalid = sampleGame(2);
+  invalid.speakerDurationSeconds = 75;
+  assert.equal(persistence.validateGame(invalid).ok, false);
+});
+
