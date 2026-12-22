@@ -41,8 +41,9 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 ### New ruleset foundation
 - Added `scenario-engine.js` with role metadata for the 11-player Godfather / Nostradamus variant.
 - Added the role list, faction definitions, ability metadata, and ordered first-night / regular-night sequence.
-- Added faction counting and preliminary win evaluation that keeps the independent faction distinct.
-- Added `tests/scenario-engine.test.js` covering role composition, player-count scaling, night order, faction counts, and a winner-evaluation case.
+- Integrated the Godfather deck into setup and private role reveal.
+- Added a first-night alignment control for Nostradamus and connected the Godfather faction-aware winner evaluator.
+- Added faction counting and automated tests for role composition, player-count scaling, night order, faction counts, and alignment-aware winner checks.
 - Expanded GitHub Actions to syntax-check the engine and run the Node test suite.
 
 ### Source basis and rule caveats
@@ -52,7 +53,7 @@ Rebuild Mini-Mafia as a high-quality in-person Mafia game moderator inspired by 
 - Zodiac remains separate until its exact variant and edge cases are locked.
 
 ### Still incomplete
-- The new Godfather ruleset is not yet connected to the existing role-reveal and moderator screens.
+- Godfather role data and faction evaluation are connected to setup/reveal and the first-night alignment control.
 - Full interactive role action queue, action resolution, ability blocking/protection/revival interactions, and all victory edge cases are pending.
 - Zodiac's role deck, action queue, faction alliances, and win conditions are pending.
 - No real browser/mobile playthrough or device voice test has been completed.
