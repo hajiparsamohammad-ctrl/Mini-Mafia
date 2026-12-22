@@ -77,7 +77,7 @@
 
   function buildClassicDeck(playerCount, mafiaCount) {
     if (!Number.isInteger(playerCount) || playerCount < 5 || playerCount > 59 ||
-        !Number.isInteger(mafiaCount) || mafiaCount < 1 || mafiaCount >= playerCount) return null;
+        !Number.isInteger(mafiaCount) || mafiaCount < 1 || mafiaCount * 2 >= playerCount) return null;
     const deck = [];
     const mafia = { id:"mafia", name:"مافیا", team:"secret", abilities:["team_kill"], uses:{}, description:"عضو تیم مافیا؛ در انتخاب گروهی هدف شب مشارکت می‌کند." };
     const doctor = { id:"doctor", name:"دکتر", team:"town", abilities:["protect"], uses:{}, description:"هر شب می‌تواند از یک بازیکن زنده در برابر حذف شبانه محافظت کند." };

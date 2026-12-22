@@ -45,8 +45,9 @@ function renderRoster(){
   row.innerHTML='<input class="player-input" maxlength="24" data-name="'+i+'" placeholder="'+esc(tr("player")+" "+(i+1))+'" value="'+esc(name)+'">'+roleSelect+'<div class="seat-controls"><button type="button" data-up="'+i+'" aria-label="up">↑</button><button type="button" data-down="'+i+'" aria-label="down">↓</button></div>';
   root.append(row);
  });
- $("teamCount").max=Math.max(1,count-1);
- if(Number($("teamCount").value)>=count)$("teamCount").value=Math.max(1,Math.floor(count/4));
+ const maxTeam=scenarioId==="classic"?Math.max(1,Math.floor((count-1)/2)):Math.max(1,count-1);
+ $("teamCount").max=maxTeam;
+ if(Number($("teamCount").value)>maxTeam)$("teamCount").value=maxTeam;
 }
 function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=secureRandomIndex(i+1);[x[i],x[j]]=[x[j],x[i]]}return x}
 function snapshot(){if(game)undoStack.push(JSON.stringify(game));if(undoStack.length>40)undoStack.shift()}
@@ -72,7 +73,9 @@ function secureRandomIndex(max){
 function startGame(){
  const n=names.length,team=Number($("teamCount").value),scenario=$("scenario").value;
  const minPlayers=scenario==="godfather"?11:scenario==="zodiac"?10:5,maxPlayers=59;
- if(n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||(scenario!=="godfather"&&scenario!=="zodiac"&&(team<1||team>=n))){toast(tr("invalid"));return}
+ if(n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||
+  (scenario==="classic"&&(team<1||team*2>=n))||
+  ((scenario!=="godfather"&&scenario!=="zodiac"&&scenario!=="classic")&&(team<1||team>=n))){toast(tr("invalid"));return}
  const deck=rolePool(scenario,n,team);if(!deck||deck.length!==n){toast(lang==="fa"?"برای ترکیب مرجع پدرخوانده حداقل ۱۱ بازیکن لازم است.":"The reference Godfather setup requires at least 11 players.");return}let assigned;if($("assignment").value==="random")assigned=shuffle(deck);else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
  clearSavedGame();
  game={scenario,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false,dayCandidates:[],defenseIndex:0,revoteCandidates:null,voteRecords:{},voteRound:"initial",dayResultResolved:false,lastMoveDeckRemaining:scenario==="godfather"?window.MiniMafiaEngine.LAST_MOVE_CARDS.map(card=>card.id):[],pendingLastMovePlayerId:null,lastMoveCardId:null,lastMoveResolved:false,lastMoveHistory:[],speakerDurationSeconds:60};

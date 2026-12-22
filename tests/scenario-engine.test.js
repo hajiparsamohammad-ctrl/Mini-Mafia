@@ -566,7 +566,9 @@ test("Classic deck assigns one Doctor and one Detective without repeating specia
   assert.equal(deck.filter(role=>role.id==="detective").length,1);
   assert.equal(deck.filter(role=>role.id==="citizen").length,6);
   assert.equal(engine.buildClassicDeck(11,0),null);
-  assert.equal(engine.buildClassicDeck(5,4).filter(role=>role.id==="doctor").length,1);
+  assert.equal(engine.buildClassicDeck(5,2).filter(role=>role.id==="doctor").length,1);
+  assert.equal(engine.buildClassicDeck(5,2).filter(role=>role.id==="detective").length,1);
+  assert.equal(engine.buildClassicDeck(5,3),null);
 });
 
 test("Classic night applies Doctor protection before Mafia elimination and returns Detective intel", () => {
