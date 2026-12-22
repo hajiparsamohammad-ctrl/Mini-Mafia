@@ -40,7 +40,7 @@ These features must be implemented and tested rather than represented as already
 
 ## Localization
 
-The reviewed UI uses a localization catalog and RTL-aware language direction must be checked; a Persian locale has not yet been confirmed. Persian translations, RTL layout QA and English preservation are part of the adaptation work.
+The reviewed source already includes a Persian (`fa`) catalog and a Persian-Afghan (`fa-AF`) catalog, in addition to English. RTL direction is derived from the locale script and the tests include RTL direction assertions. The Persian catalog exists but needs a terminology and completeness review; examples in the reviewed file include an untranslated tutorial label and inaccurate audio-volume wording. Preserve English, improve Persian copy, and run full RTL visual QA.
 
 ## License obligations
 
@@ -50,8 +50,13 @@ The upstream is explicitly AGPL-3.0-only. If we base a distributed or publicly h
 
 All character abilities will remain abstract social-game mechanics (for example, select, protect, block, investigate, vote, or change a game status). No real-world weapon instructions or simulations are part of this project.
 
+## Seed data and scenario readiness
+
+The upstream seed library contains one generic Standard Rule Set with six example roles across Good, Neutral and Evil teams. It does not include ready-made Father Godfather or Zodiac scenarios. Those must be authored as separate, validated rule sets; their night order, uniqueness, teams and legal game actions need tests.
+
 ## Import and verification status
 
 - The experiment branch was created without changing `main`.
-- An isolated GitHub Actions workflow was added to import the pinned upstream release, run `pnpm run check`, and build the app.
-- At the time of this record, GitHub has not returned a workflow run for the workflow commit. Therefore the upstream source is not yet confirmed imported, and no build/test pass is claimed.
+- An isolated GitHub Actions workflow imports the pinned upstream release, runs `pnpm run android:sync`, then runs `pnpm run check` and `pnpm run build`.
+- The first attempts exposed two CI setup issues (pnpm bootstrap ordering and generated Capacitor plugin directory); both have been corrected in the workflow.
+- The latest workflow run has completed dependency installation and Android sync; the upstream check step is still running. No source import or test/build pass is claimed until it finishes.
