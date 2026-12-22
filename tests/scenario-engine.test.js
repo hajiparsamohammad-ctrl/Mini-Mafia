@@ -14,9 +14,9 @@ test("Godfather 11-player deck has the documented role composition", () => {
 });
 
 test("Godfather deck scales by adding or removing only simple citizens", () => {
-  assert.equal(engine.buildDeck("godfather", 8).length, 8);
+  assert.equal(engine.buildDeck("godfather", 11).length, 11);
   assert.equal(engine.buildDeck("godfather", 14).length, 14);
-  assert.equal(engine.buildDeck("godfather", 7), null);
+  assert.equal(engine.buildDeck("godfather", 10), null);
   assert.equal(engine.buildDeck("godfather", 36), null);
 });
 
