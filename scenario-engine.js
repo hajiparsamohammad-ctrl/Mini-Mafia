@@ -112,6 +112,7 @@
     const saul = findRole(next, "saul");
     const blockedIds = new Set();
     const protectedIds = new Set();
+    let nextMatadorTargetId = options.previousMatadorTargetId ?? null;
 
     if (matador && actions.matadorTargetId != null) {
       if (actions.matadorTargetId === options.previousMatadorTargetId) {
@@ -120,6 +121,7 @@
         const target = byId(actions.matadorTargetId);
         if (target && target.alive) {
           blockedIds.add(target.id);
+          nextMatadorTargetId = target.id;
           events.push({ type: "blocked", targetId: target.id });
         }
       }
@@ -151,7 +153,7 @@
           events.push({ type: "eliminated", targetId: target.id, source: "mafia" });
         }
       }
-    } else if (choice && choice.mode === "sixth_sense" && choice.targetId != null && godfatherPlayer) {
+    } else if (choice && choice.mode === "sixth_sense" && choice.targetId != null && godfatherPlayer && !blockedIds.has(godfatherPlayer.id)) {
       const target = byId(choice.targetId);
       if (target && target.alive && consume(godfatherPlayer, "sixth_sense", 1)) {
         if (target.role.id === choice.guessedRoleId) {
@@ -163,7 +165,7 @@
           events.push({ type: "special_guess_missed", targetId: target.id });
         }
       }
-    } else if (choice && choice.mode === "recruit" && choice.targetId != null && saul) {
+    } else if (choice && choice.mode === "recruit" && choice.targetId != null && saul && !blockedIds.has(saul.id)) {
       const target = byId(choice.targetId);
       const mafiaPreviouslyEliminated = options.mafiaPreviouslyEliminated === true;
       if (target && target.alive && mafiaPreviouslyEliminated && target.role.id === "citizen" && consume(saul, "recruit_simple_town", 1)) {
@@ -174,14 +176,16 @@
       }
     }
 
-    if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id) && consume(kane, "investigate_mafia", 1)) {
+    if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id)) {
       const target = byId(actions.kaneTargetId);
-      if (target && target.alive) reports.kane = { targetId: target.id, result: target.role.team === "mafia" };
+      if (target && target.alive && consume(kane, "investigate_mafia", 1)) {
+        reports.kane = { targetId: target.id, result: target.role.team === "mafia" };
+      }
     }
 
-    if (constantine && actions.constantineTargetId != null && !blockedIds.has(constantine.id) && consume(constantine, "revive", 1)) {
+    if (constantine && actions.constantineTargetId != null && !blockedIds.has(constantine.id)) {
       const target = byId(actions.constantineTargetId);
-      if (target && !target.alive && target.eliminationPhase === "night" && target.eliminatedRound < round) {
+      if (target && !target.alive && target.eliminationPhase === "night" && target.eliminatedRound < round && consume(constantine, "revive", 1)) {
         target.alive = true;
         delete target.eliminatedRound;
         delete target.eliminationPhase;
@@ -211,7 +215,7 @@
       reports,
       blockedIds: [...blockedIds],
       protectedIds: [...protectedIds],
-      previousMatadorTargetId: actions.matadorTargetId ?? options.previousMatadorTargetId ?? null
+      previousMatadorTargetId: nextMatadorTargetId
     };
   }
 
