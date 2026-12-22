@@ -12,3 +12,8 @@
 .action-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px}
 .action-footer .fineprint{max-width:560px}
 @media(max-width:700px){.night-action-grid{grid-template-columns:1fr}.action-footer{align-items:stretch;flex-direction:column}.action-footer .btn{width:100%}}
+
+.zodiac-chaos-panel{margin:22px 0;padding:18px;border:1px solid var(--gold);border-radius:16px;background:#d7b56d0b}
+.zodiac-chaos-panel h3{margin:0 0 8px;color:var(--gold)}
+.zodiac-chaos-panel .field{max-width:420px;margin:12px 0}
+.zodiac-chaos-panel select{width:100%;background:#11141d;color:white;border:1px solid var(--line);border-radius:8px;padding:10px}
