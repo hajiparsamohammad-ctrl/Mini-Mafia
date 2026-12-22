@@ -308,7 +308,8 @@ test("Godfather night cannot advance before actions are resolved", () => {
 test("phase graph rejects skipped stages", () => {
   const state = phaseGame("discussion");
   assert.equal(engine.transitionPhase(state, "night").ok, false);
-  assert.equal(engine.transitionPhase(state, "voting").ok, true);
+  assert.equal(engine.transitionPhase(state, "voting").ok, false);
+  assert.equal(engine.transitionPhase(state, "nomination").ok, true);
 });
 
 test("voting to the next night increments round and clears votes", () => {

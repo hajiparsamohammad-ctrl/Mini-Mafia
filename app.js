@@ -187,10 +187,17 @@ function renderDayActions(){
 function renderStatus(){const alive=game.players.filter(p=>p.alive).length;$("aliveCount").textContent=alive;$("outCount").textContent=game.players.length-alive;$("statusList").innerHTML=game.players.map(p=>'<div class="status-item '+(p.alive?"":"dead")+'"><span>'+p.seat+". "+esc(p.name)+'</span><span>'+(p.alive?tr("aliveStatus"):tr("deadStatus"))+'</span></div>').join("")}
 function renderLog(){$("eventLog").innerHTML=game.log.map(x=>"<li>"+esc(x.message)+" <small>("+esc(x.phase)+" "+x.round+")</small></li>").join("")}
 function renderVotes(){
- const candidateIds=game.revoteCandidates?.length?game.revoteCandidates:(game.dayCandidates?.length?game.dayCandidates:game.players.filter(p=>p.alive).map(p=>p.id));
- $("voteTitle").textContent=(lang==="fa"?"رأی‌گیری ":"Voting ")+(game.voteRound==="revote"?(lang==="fa"?"مجدد":"· Revote"):"");
- $("voteRows").innerHTML=game.players.filter(p=>p.alive).map(p=>'<div class="vote-row"><span>'+esc(p.name)+'</span><select data-vote-voter="'+esc(p.id)+'"><option value="">'+tr("none")+'</option>'+candidateIds.map(id=>game.players.find(x=>x.id===id)).filter(x=>x&&x.alive&&x.id!==p.id).map(x=>'<option value="'+esc(x.id)+'" '+(game.voteRecords?.[p.id]===x.id?"selected":"")+'>'+x.seat+'. '+esc(x.name)+'</option>').join("")+'</select></div>').join("");
- $("finishWithoutElimination").classList.toggle("hidden",game.dayResultResolved===true);
+ const rows=$("voteRows"),countButton=$("countVotes"),finished=game.dayResultResolved===true;
+ if(finished){
+  rows.innerHTML='<p class="muted">'+(lang==="fa"?"نتیجهٔ رأی‌گیری ثبت شده است. برای ادامه، شب بعد را از کنترل بالای میز آغاز کن.":"The vote result is confirmed. Start the next night from the table controls.")+'</p>';
+  countButton.disabled=true;
+ }else{
+  countButton.disabled=false;
+  const candidateIds=game.revoteCandidates?.length?game.revoteCandidates:(game.dayCandidates?.length?game.dayCandidates:game.players.filter(p=>p.alive).map(p=>p.id));
+  $("voteTitle").textContent=(lang==="fa"?"رأی‌گیری ":"Voting ")+(game.voteRound==="revote"?(lang==="fa"?"مجدد":"· Revote"):"");
+  rows.innerHTML=game.players.filter(p=>p.alive).map(p=>'<div class="vote-row"><span>'+esc(p.name)+'</span><select data-vote-voter="'+esc(p.id)+'"><option value="">'+tr("none")+'</option>'+candidateIds.map(id=>game.players.find(x=>x.id===id)).filter(x=>x&&x.alive&&x.id!==p.id).map(x=>'<option value="'+esc(x.id)+'" '+(game.voteRecords?.[p.id]===x.id?"selected":"")+'>'+x.seat+'. '+esc(x.name)+'</option>').join("")+'</select></div>').join("");
+ }
+ $("finishWithoutElimination").classList.toggle("hidden",finished);
 }
 
 function renderGame(){if(!game)return;renderStatus();renderLog();$("phaseLabel").textContent=tr(game.phase==="reveal"?"privateReveal":game.phase);$("roundLabel").textContent=(game.phase==="night"?tr("night"):tr("day"))+" "+game.round}
@@ -310,7 +317,7 @@ function changePhase(){
 }
 
 function countVotes(){
- if(game.phase!=="voting")return;
+ if(game.phase!=="voting"||game.dayResultResolved)return;
  const selects=[...document.querySelectorAll("[data-vote-voter]")];
  const voteRecords=selects.map(select=>({voterId:select.dataset.voteVoter,targetId:select.value||null}));
  const candidateIds=game.revoteCandidates?.length?game.revoteCandidates:(game.dayCandidates?.length?game.dayCandidates:game.players.filter(p=>p.alive).map(p=>p.id));
@@ -340,7 +347,6 @@ function finishWithoutElimination(){
  snapshot();game.dayResultResolved=true;game.voteRecords={};log(lang==="fa"?"گرداننده روز را بدون حذف پایان داد.":"Moderator ended the day without an elimination.");save();renderBoard();
 }
 function startTimer(){
-function startTimer(){
  if(timer||seconds<=0)return;
  timerRunning=true;timerDeadline=Date.now()+seconds*1000;save();
  timer=setInterval(()=>{
@@ -364,6 +370,32 @@ $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.tar
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
 $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{const v=$("nightTarget").value;if(v!=="")eliminate(Number(v),"night");else toast(tr("noElimination"))});$("nightActionsPanel").addEventListener("click",e=>{if(e.target.id==="resolveNightBtn")resolveNightActions()});$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
+$("dayActionsPanel").addEventListener("click",e=>{
+ if(e.target.id==="addNomination"){
+  const id=$("nominationSelect").value,player=game.players.find(p=>p.id===id&&p.alive);
+  if(!player){toast(lang==="fa"?"یک بازیکن زنده انتخاب کن.":"Select a living player.");return}
+  if((game.dayCandidates||[]).includes(id)){toast(lang==="fa"?"این بازیکن قبلاً نامزد شده است.":"Player already nominated.");return}
+  snapshot();game.dayCandidates.push(id);log(player.name+(lang==="fa"?" نامزد خروج شد.":" was nominated."));save();renderBoard();
+ }
+ if(e.target.dataset.removeCandidate){
+  snapshot();game.dayCandidates=game.dayCandidates.filter(id=>id!==e.target.dataset.removeCandidate);save();renderBoard();
+ }
+ if(e.target.id==="finishNomination"){
+  snapshot();const transition=window.MiniMafiaEngine.transitionPhase(game,"defense");
+  if(!transition.ok){undoStack.pop();toast(transition.error);return}
+  game=transition.state;game.defenseIndex=0;save();renderBoard();
+ }
+ if(e.target.id==="nextDefense"){
+  snapshot();game.defenseIndex=(game.defenseIndex||0)+1;
+  if(game.defenseIndex>=game.dayCandidates.length){
+   const transition=window.MiniMafiaEngine.transitionPhase(game,"voting");
+   if(!transition.ok){undoStack.pop();game.defenseIndex=Math.max(0,game.dayCandidates.length-1);toast(transition.error);return}
+   game=transition.state;game.voteRound="initial";game.voteRecords={};log(lang==="fa"?"رأی‌گیری نهایی آغاز شد.":"Final voting started.");
+  }
+  save();renderBoard();
+ }
+});
+$("finishWithoutElimination").addEventListener("click",finishWithoutElimination);
 $("countVotes").addEventListener("click",countVotes);$("speakBtn").addEventListener("click",()=>speakNarration());$("voicePrepareBtn").addEventListener("click",prepareNarrator);$("voiceStopBtn").addEventListener("click",stopNarratorAudio);$("narratorVoice").addEventListener("change",()=>{const labels={voa_man:"صدای مردانه",parisa:"پریسا",mana:"مانا"};narratorStatus("صدای انتخاب‌شده: "+(labels[$("narratorVoice").value]||$("narratorVoice").value))});
 $("timerStart").addEventListener("click",startTimer);$("timerReset").addEventListener("click",()=>{stopTimer();seconds=300;save();updateTimer()});
 $("undoBtn").addEventListener("click",()=>{if(!undoStack.length){toast(lang==="fa"?"مرحله‌ای برای بازگشت وجود ندارد.":"Nothing to undo.");return}game=JSON.parse(undoStack.pop());save();if(game.phase==="finished")showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame()});
