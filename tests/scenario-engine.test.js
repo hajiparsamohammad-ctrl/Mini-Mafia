@@ -185,3 +185,59 @@ test("Constantine may revive a previous day elimination but not a revealed or sl
   const denied = engine.resolveGodfatherNight(players, { constantineTargetId: "r" }, { round: 2 });
   assert.equal(denied.players.find(p => p.id === "r").alive, false);
 });
+
+
+test("Zodiac deck is a three-faction 10-to-15 player draft", () => {
+  const deck = engine.buildDeck("zodiac", 10);
+  assert.equal(deck.length, 10);
+  assert.equal(deck.filter(role => role.team === "mafia").length, 3);
+  assert.equal(deck.filter(role => role.team === "independent").length, 1);
+  assert.equal(engine.buildDeck("zodiac", 9), null);
+  assert.equal(engine.buildDeck("zodiac", 16), null);
+});
+
+test("Zodiac wins when both other factions are eliminated", () => {
+  const players = [
+    { alive: true, role: { team: "independent" } },
+    { alive: false, role: { team: "town" } },
+    { alive: false, role: { team: "mafia" } }
+  ];
+  assert.equal(engine.evaluateZodiacWinner(players), "zodiac");
+});
+
+test("Town wins only after both Mafia and Zodiac are out", () => {
+  const players = [
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "town" } },
+    { alive: false, role: { team: "mafia" } },
+    { alive: false, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateZodiacWinner(players), "town");
+});
+
+test("Mafia parity does not win while Zodiac remains", () => {
+  const players = [
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateZodiacWinner(players), null);
+});
+
+test("Zodiac chaos outcomes use the explicit final choice", () => {
+  const twoTown = [
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateZodiacWinner(twoTown), null);
+  assert.equal(engine.evaluateZodiacWinner(twoTown, "town"), "town");
+  assert.equal(engine.evaluateZodiacWinner(twoTown, "zodiac"), "zodiac");
+  const mixed = [
+    { alive: true, role: { team: "town" } },
+    { alive: true, role: { team: "mafia" } },
+    { alive: true, role: { team: "independent" } }
+  ];
+  assert.equal(engine.evaluateZodiacWinner(mixed, "mafia"), "mafia");
+  assert.equal(engine.evaluateZodiacWinner(mixed, "zodiac"), "zodiac");
+});
