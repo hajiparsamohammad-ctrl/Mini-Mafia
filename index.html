@@ -1018,6 +1018,7 @@ function assignRoles(){
   });
   game.round = 1;
   game.night.previousDoctorSave = null;
+  game.night.investigations = {};
 
   currentScreen = 'roleAssign';
   setBackground('roleAssign');
@@ -1112,7 +1113,13 @@ function advanceRoleReveal(){
 function prepareNight(){
   game.night.mafiaTargets = {};
   game.night.doctorSave = null;
-  game.order = shuffle(alivePlayers().map(p => p.id)); // shuffled per round — no fixed turn pattern to read into
+  game.night.zodiacTarget = null;
+  game.night.blockedTarget = null;
+  game.night.investigations = {};
+  game.order = shuffle(alivePlayers().map(p => p.id)).sort((a,b)=>{
+    const priority={matador:1,magician:1,godfather:2,mafia:2,zodiac:3,doctor:4,watson:4,kane:5,detective:5};
+    return (priority[playerById(a).role]||9)-(priority[playerById(b).role]||9);
+  }); // shuffled per round — no fixed turn pattern to read into
   game.orderIndex = 0;
 
   currentScreen = 'nightBegin';
@@ -1147,68 +1154,45 @@ function nextNightAction(){
 }
 
 function showNightAction(id){
-  const p = playerById(id);
-  game.pendingSelection = null;
+  const p=playerById(id);
+  game.pendingSelection=null;
+  let candidates=alivePlayers().map(pl=>pl.id);
+  let bgKey='actionCivilian',iconEmoji=ROLE_META[p.role]?.icon||'🔵',title=ROLE_META[p.role]?.label||'Night Action';
+  let note='This role has no automated night action. Continue to the next player.';
+  let listClass='action-civilian',btnClass='btn-civilian',needsTarget=false;
 
-  let candidates = alivePlayers().map(pl => pl.id);
-  let bgKey, iconEmoji, title, note, listClass, btnClass;
-
-  if (p.role === 'mafia'){
-    const selfAllowedNow = !game.settings.preventMafiaSelfTarget && !p.selfTargetUsed;
-    if (!selfAllowedNow){
-      candidates = candidates.filter(cid => cid !== id); // cannot target self
-    }
-    bgKey = 'actionMafia'; iconEmoji = '🔴'; title = 'You are Mafia';
-    if (game.settings.preventMafiaSelfTarget){
-      note = 'Choose a player to attack. You cannot choose yourself.';
-    } else if (p.selfTargetUsed){
-      note = 'Choose a player to attack. You\'ve already used your one self-target this game.';
-    } else {
-      note = 'Choose a player to attack. You may target yourself once this game as a decoy — it never eliminates you either way.';
-    }
-    listClass = 'action-mafia role-tinted'; btnClass = 'btn-mafia';
-  } else if (p.role === 'doctor'){
-    let pool = candidates;
-    if (!game.settings.allowDoctorSelfSave) pool = pool.filter(cid => cid !== id);
-    // The "no consecutive same target" rule never applies to self-saves —
-    // the Doctor can save themselves any number of times, back to back.
-    if (game.night.previousDoctorSave !== null && game.night.previousDoctorSave !== id && pool.length > 1){
-      pool = pool.filter(cid => cid !== game.night.previousDoctorSave);
-    }
-    candidates = pool;
-    bgKey = 'actionDoctor'; iconEmoji = '💚'; title = 'You are the Doctor';
-    note = game.settings.allowDoctorSelfSave ? 'Choose a player to save. You can save yourself any number of times.' : 'Choose a player to save.';
-    listClass = 'action-doctor'; btnClass = 'btn-doctor';
-  } else {
-    bgKey = 'actionCivilian'; iconEmoji = '🔵'; title = 'Night Action';
-    note = 'Choose a player. (This has no effect — it just keeps the game fair.)';
-    listClass = 'action-civilian'; btnClass = 'btn-civilian';
+  if(game.night.blockedTarget===id && ROLE_META[p.role]?.action!=='none'){
+    candidates=[]; note='Your night ability has been blocked this round.';
+  } else if(ROLE_META[p.role]?.action==='mafia'){
+    const selfAllowed=!game.settings.preventMafiaSelfTarget&&!p.selfTargetUsed;
+    if(!selfAllowed)candidates=candidates.filter(cid=>cid!==id);
+    bgKey='actionMafia';title='Mafia Team';note='Choose the team target for tonight.';listClass='action-mafia role-tinted';btnClass='btn-mafia';needsTarget=true;
+  } else if(ROLE_META[p.role]?.action==='protect'){
+    if(!game.settings.allowDoctorSelfSave)candidates=candidates.filter(cid=>cid!==id);
+    if(p.role==='watson' && p.selfSaveUsed)candidates=candidates.filter(cid=>cid!==id);
+    bgKey='actionDoctor';note='Choose one player to protect tonight.';listClass='action-doctor';btnClass='btn-doctor';needsTarget=true;
+  } else if(ROLE_META[p.role]?.action==='block'){
+    candidates=candidates.filter(cid=>cid!==id);
+    bgKey='actionMafia';note='Choose one player whose night ability will be blocked.';listClass='action-mafia';btnClass='btn-mafia';needsTarget=true;
+  } else if(p.role==='zodiac'){
+    if(game.round%2===0){bgKey='actionMafia';note='Even-numbered night: choose one player for your independent action.';needsTarget=true;}
+    else {candidates=[];note='Zodiac acts only on even-numbered nights.';}
+  } else if(ROLE_META[p.role]?.action==='investigate'){
+    candidates=candidates.filter(cid=>cid!==id);
+    note='Choose one player to privately investigate.';needsTarget=true;
   }
 
-  currentScreen = 'nightAction';
-  setBackground(bgKey);
-
-  const options = candidates.map(cid => `
-    <div class="player-opt" data-id="${cid}" onclick="selectOption(this, ${cid})">
-      <div class="dot"></div><div>${escapeHtml(playerById(cid).name)}</div>
-    </div>
-  `).join('');
-
-  const canSkip = (p.role === 'mafia' || p.role === 'doctor') && !p.skipUsed;
-  const skipLabel = p.role === 'mafia' ? 'Skip — attack no one tonight (once per game)' : 'Decline — save no one tonight (once per game)';
-  const skipBtn = canSkip
-    ? `<button class="btn btn-ghost btn-sm" style="margin-bottom:10px;" onclick="skipNightAction(${id})">${skipLabel}</button>`
-    : '';
-
+  currentScreen='nightAction';setBackground(bgKey);
+  const options=candidates.map(cid=>`<div class="player-opt" data-id="${cid}" onclick="selectOption(this, ${cid})"><div class="dot"></div><div>${escapeHtml(playerById(cid).name)}</div></div>`).join('');
+  const canSkip=['mafia','godfather','doctor','watson'].includes(p.role)&&!p.skipUsed;
+  const skipLabel=isMafiaRole(p.role)?'Skip team action tonight':'Decline protection tonight';
+  const skipBtn=canSkip?`<button class="btn btn-ghost btn-sm" style="margin-bottom:10px;" onclick="skipNightAction(${id})">${skipLabel}</button>`:'';
   renderInto(`
-    <div class="action-header">
-      <div class="action-icon">${iconEmoji}</div>
-      <h2 class="screen-title">${title}</h2>
-    </div>
+    <div class="action-header"><div class="action-icon">${iconEmoji}</div><h2 class="screen-title">${title}</h2></div>
     <p class="action-note">${note}</p>
     <div class="player-select ${listClass}">${options}</div>
     ${skipBtn}
-    <button class="btn ${btnClass}" id="nightSubmitBtn" disabled onclick="submitNightAction(${id})">Submit</button>
+    <button class="btn ${btnClass}" id="nightSubmitBtn" ${needsTarget?'disabled':''} onclick="submitNightAction(${id})">${needsTarget?'Submit':'Continue'}</button>
   `);
 }
 
@@ -1221,32 +1205,29 @@ function selectOption(el, id){
 }
 
 function submitNightAction(actorId){
-  const p = playerById(actorId);
-  const target = game.pendingSelection;
-  if (target === null || target === undefined) return;
-
-  if (p.role === 'mafia'){
-    game.night.mafiaTargets[actorId] = target;
-    if (target === actorId) p.selfTargetUsed = true; // consumed their one-time self-target
-  } else if (p.role === 'doctor'){
-    game.night.doctorSave = target;
-    // self-save is unlimited — no flag to consume
+  const p=playerById(actorId),target=game.pendingSelection,action=ROLE_META[p.role]?.action;
+  if(target!==null&&target!==undefined){
+    if(action==='mafia'){game.night.mafiaTargets[actorId]=target;if(target===actorId)p.selfTargetUsed=true;}
+    else if(action==='protect'){game.night.doctorSave=target;if(p.role==='watson'&&target===actorId)p.selfSaveUsed=true;}
+    else if(action==='block')game.night.blockedTarget=target;
+    else if(action==='investigate'){
+      const targetPlayer=playerById(target);
+      const isMafia=isMafiaRole(targetPlayer.role)&&targetPlayer.role!=='godfather';
+      game.privateResult={actorId,targetId:target,result:isMafia?'Mafia':'Not Mafia'};
+      renderInto(`<div class="eyebrow">Private Result</div><h2 class="screen-title">Investigation</h2><p class="screen-sub">${escapeHtml(targetPlayer.name)}: <b>${isMafia?'Mafia':'Not Mafia'}</b></p><button class="btn btn-purple" onclick="continueAfterPrivateResult()">Continue ›</button>`);
+      return;
+    } else if(p.role==='zodiac'&&game.round%2===0)game.night.zodiacTarget=target;
   }
-  // civilian: no-op
-
-  game.orderIndex++;
-  nextNightAction();
+  game.orderIndex++;nextNightAction();
 }
+function continueAfterPrivateResult(){game.privateResult=null;game.orderIndex++;nextNightAction();}
 
 function skipNightAction(actorId){
   const p = playerById(actorId);
   if (p.skipUsed) return; // already used their one-time skip — ignore stray calls
   p.skipUsed = true;
-  if (p.role === 'mafia'){
-    delete game.night.mafiaTargets[actorId]; // explicitly no attack from this player
-  } else if (p.role === 'doctor'){
-    game.night.doctorSave = null; // explicitly no save
-  }
+  if (ROLE_META[p.role]?.action==='mafia') delete game.night.mafiaTargets[actorId];
+  else if (ROLE_META[p.role]?.action==='protect') game.night.doctorSave=null;
   game.orderIndex++;
   nextNightAction();
 }
@@ -1259,21 +1240,28 @@ function resolveNight(){
   // so a decline correctly clears the consecutive-save restriction for next time.
   game.night.previousDoctorSave = game.night.doctorSave;
 
-  const attackedSet = shuffle([...new Set(Object.values(game.night.mafiaTargets))]);
-  const savedId = game.night.doctorSave;
-  const notSaved = shuffle(attackedSet.filter(id => id !== savedId));
-  const savedAndTargeted = attackedSet.includes(savedId) ? [savedId] : [];
-
-  const lines = [];
-  if (notSaved.length > 0){
-    lines.push(`<div class="line"><span class="ic">🗡️</span><span>${joinNames(notSaved)} ${notSaved.length > 1 ? 'were' : 'was'} attacked last night.</span></div>`);
+  const lines=[],deaths=new Set(),savedId=game.night.doctorSave;
+  const mafiaVotes=Object.values(game.night.mafiaTargets),counts={};
+  mafiaVotes.forEach(id=>counts[id]=(counts[id]||0)+1);
+  if(mafiaVotes.length){
+    const high=Math.max(...Object.values(counts)),leaders=Object.keys(counts).filter(k=>counts[k]===high);
+    if(leaders.length===1){
+      const targetId=Number(leaders[0]),target=playerById(targetId);
+      const protectedByGuard=target?.role==='godfather'&&alivePlayers().some(p=>p.role==='guard');
+      const zodiacImmune=target?.role==='zodiac';
+      const blocked=game.night.blockedTarget===targetId;
+      if(targetId!==savedId&&!protectedByGuard&&!zodiacImmune&&!blocked)deaths.add(targetId);
+      else lines.push('<div class="line"><span class="ic">🛡️</span><span>The team action was prevented.</span></div>');
+    }
   }
-  if (savedAndTargeted.length > 0){
-    lines.push(`<div class="line"><span class="ic">💚</span><span>${joinNames(savedAndTargeted)} was targeted but saved by the Doctor.</span></div>`);
+  if(game.night.zodiacTarget!==null&&game.round%2===0){
+    const target=playerById(game.night.zodiacTarget);
+    if(target?.role==='guard'){const zodiac=alivePlayers().find(p=>p.role==='zodiac');if(zodiac)deaths.add(zodiac.id);}
+    else if(target&&target.id!==savedId&&game.night.blockedTarget!==target.id)deaths.add(target.id);
   }
-  if (lines.length === 0){
-    lines.push(`<div class="line"><span class="ic">🌤️</span><span>Nobody was attacked last night.</span></div>`);
-  }
+  deaths.forEach(id=>{const p=playerById(id);if(p)p.alive=false;});
+  if(deaths.size)lines.push(`<div class="line"><span class="ic">🌙</span><span>${joinNames([...deaths])} left the game during the night.</span></div>`);
+  if(!lines.length)lines.push('<div class="line"><span class="ic">🌤️</span><span>No one left the game during the night.</span></div>');
 
   currentScreen = 'morning';
   const morningSpeech = notSaved.length || savedAndTargeted.length
@@ -1445,8 +1433,10 @@ function afterVoteResult(){
    ========================================================================= */
 function checkWinConditions(){
   const alive = alivePlayers();
-  const aliveMafia = alive.filter(p => p.role === 'mafia').length;
-  const aliveNonMafia = alive.length - aliveMafia;
+  const aliveMafia=alive.filter(p=>isMafiaRole(p.role)).length;
+  const aliveTown=alive.filter(p=>ROLE_META[p.role]?.team==='town').length;
+  const aliveZodiac=alive.some(p=>p.role==='zodiac');
+  const aliveNonMafia=aliveTown+alive.filter(p=>ROLE_META[p.role]?.team==='independent').length;
 
   // Strict mode: since night attacks never eliminate anyone, the town's only
   // real risk is a wrong vote — so a single wrongly-eliminated Civilian ends
@@ -1455,10 +1445,9 @@ function checkWinConditions(){
   const aCivilianWasEliminated = game.settings.mafiaWinsOnCivilianLoss &&
     game.players.some(p => p.role === 'civilian' && !p.alive);
 
-  if (aliveMafia === 0){
-    game.winner = 'civilians';
-    showCivilianWin();
-  } else if (aCivilianWasEliminated || aliveMafia >= aliveNonMafia){
+  if(game.scenario==='zodiac'&&aliveZodiac&&alive.length<=2){game.winner='zodiac';showZodiacWin();}
+  else if(aliveMafia===0&&!aliveZodiac){game.winner='civilians';showCivilianWin();}
+  else if(!aliveZodiac&&(aCivilianWasEliminated||aliveMafia>=aliveTown)){
     game.winner = 'mafia';
     showMafiaWin();
   } else {
@@ -1482,6 +1471,11 @@ function showNextRound(){
 /* =========================================================================
    WIN SCREENS
    ========================================================================= */
+function showZodiacWin(){
+  currentScreen='zodiacWin';setBackground('mafiaWin');setBackBtn(false);
+  renderInto('<div class="win-banner"><div class="win-icon">☄️</div><div class="win-title mafia">Zodiac Wins</div><p class="win-desc">The independent side has reached its victory condition.</p></div><button class="btn btn-mafia" onclick="showFinalReveal()">View Final Reveal</button>');
+}
+
 function showMafiaWin(){
   currentScreen = 'mafiaWin';
   setBackground('mafiaWin');
@@ -1551,8 +1545,9 @@ function playAgainSameGroup(){
 
 function newGame(){
   game = {
-    settings: game.settings, // keep house rules
-    numPlayers: 6, numMafia: 1, doctorEnabled: true,
+    settings: game.settings,
+    scenario: game.scenario || 'classic',
+    numPlayers: game.scenario==='classic'?6:SCENARIO_META[game.scenario].minPlayers, numMafia: 1, doctorEnabled: true,
     players: [], round: 1, order: [], orderIndex: 0, pendingSelection: null,
     night: { mafiaTargets: {}, doctorSave: null, previousDoctorSave: null },
     day: { votes: {} }, lastVoteResult: null, winner: null,
