@@ -121,15 +121,25 @@ test("speaker timer duration is saved and only supported presets are accepted", 
 });
 
 test("pending Citizen Kane exit is validated before a save can be recovered", () => {
-  const game=sampleGame(2);
-  game.scenario="godfather";
+  const makeGodfatherGame=()=>{
+    const game=sampleGame(2);
+    game.scenario="godfather";
+    while(game.players.length<11){
+      const i=game.players.length;
+      game.players.push({
+        id:"p"+(i+1),name:"Player "+(i+1),seat:i+1,
+        role:{id:"citizen",name:"Citizen",team:"town"},
+        alive:true,vote:null,abilityUses:{}
+      });
+    }
+    game.players[0].role={id:"citizen_kane",name:"Citizen Kane",team:"town"};
+    game.players[1].role={id:"godfather",name:"Godfather",team:"mafia"};
+    return game;
+  };
+  const game=makeGodfatherGame();
   game.kanePendingElimination={playerId:"p1",targetId:"p2",afterRound:2};
-  game.players[0].role={id:"citizen_kane",name:"Citizen Kane",team:"town"};
-  game.players[1].role={id:"godfather",name:"Godfather",team:"mafia"};
   assert.equal(persistence.validateGame(game).ok,true);
-  const invalid=sampleGame(2);
-  invalid.scenario="godfather";
+  const invalid=makeGodfatherGame();
   invalid.kanePendingElimination={playerId:"p1",targetId:"missing",afterRound:2};
-  invalid.players[0].role={id:"citizen_kane",name:"Citizen Kane",team:"town"};
   assert.equal(persistence.validateGame(invalid).ok,false);
 });
