@@ -261,7 +261,7 @@ function countVotes(){const selects=[...document.querySelectorAll("[data-vote]")
 function startTimer(){if(timer)return;timer=setInterval(()=>{seconds=Math.max(0,seconds-1);updateTimer();if(seconds===0){stopTimer();announce(tr("timerDone"))}},1000)}
 function stopTimer(){if(timer){clearInterval(timer);timer=null}}
 function updateTimer(){$("timerDisplay").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
-function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");}
+function resetGame(){if(!confirm(tr("confirmExit")))return;stopTimer();game=null;localStorage.removeItem("mini_mafia_game_v2");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden");}
 $("langBtn").addEventListener("click",()=>{lang=lang==="fa"?"en":"fa";applyLanguage();if(game)renderBoard()});
 $("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
