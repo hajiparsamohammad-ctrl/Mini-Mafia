@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d13">
+  <meta name="description" content="مینی مافیا؛ بازی آفلاین ۲۴ نفره">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Mini Mafia | مافیا ۲۴ نفره</title>
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="مینی مافیا"><span class="brand-mark">M</span><span><b>MINI MAFIA</b><small>CLASS EDITION · 24 PLAYERS</small></span></a>
+    <span class="offline"><i></i> آماده بازی آفلاین</span>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div><p class="eyebrow">THE SOCIAL DEDUCTION ARENA</p><h1>شب، آغاز <em>رازهاست.</em></h1><p class="muted">یک میز، ۲۴ بازیکن، و حقیقتی که باید کشف شود.</p></div>
+      <div class="hero-stats"><div><strong>24</strong><span>بازیکن</span></div><div><strong>02</strong><span>سناریوی پایه</span></div><div><strong>∞</strong><span>بازی</span></div></div>
+    </section>
+    <section class="panel setup-panel" id="setup">
+      <div class="section-head"><div><p class="eyebrow">GAME SETUP</p><h2>آماده‌سازی میز</h2></div><span class="step">01 / SETUP</span></div>
+      <div class="setup-grid">
+        <label class="field">سناریو<select id="scenario"><option value="godfather">پدرخوانده · قالب اولیه</option><option value="zodiac">زودیاک · قالب اولیه</option></select></label>
+        <label class="field">تعداد اعضای تیم مخفی<select id="team-size"><option>6</option><option>5</option><option>7</option></select></label>
+      </div>
+      <div class="roster-head"><div><h3>فهرست بازیکنان</h3><p class="muted">نام‌ها روی همین دستگاه ذخیره می‌شوند.</p></div><span id="player-count" class="count">۰ / ۲۴</span></div>
+      <div class="roster-grid" id="roster"></div>
+      <div class="actions"><button class="btn btn-quiet" id="reset-names">بازنشانی نام‌ها</button><button class="btn btn-primary" id="start-game">توزیع تصادفی نقش‌ها <span>←</span></button></div>
+      <p class="fineprint">نسخه فعلی، هسته پایه توزیع نقش، نمایش خصوصی و رأی‌گیری را فراهم می‌کند. قوانین اختصاصی و اکشن‌های کامل هر دو سناریو در مرحله بعدی به‌صورت داده‌محور تکمیل می‌شوند.</p>
+    </section>
+    <section class="panel game-panel hidden" id="game">
+      <div class="section-head"><div><p class="eyebrow">LIVE SESSION</p><h2 id="game-title">میز بازی</h2></div><span class="phase-pill" id="phase">آماده‌سازی</span></div>
+      <div id="handoff" class="handoff">
+        <div class="secret-icon">✦</div><p class="eyebrow">PRIVATE ROLE REVEAL</p><h2 id="handoff-title">بازیکن اول، آماده‌ای؟</h2><p class="muted" id="handoff-copy">دستگاه را فقط به بازیکن مشخص‌شده بده.</p>
+        <button class="btn btn-primary" id="show-role">نمایش نقش من</button>
+      </div>
+      <div id="role-card" class="role-card hidden"><p class="eyebrow">YOUR SECRET IDENTITY</p><h2 id="role-name">—</h2><p id="role-team" class="role-team">—</p><p class="muted" id="role-desc">نقش خود را به خاطر بسپار.</p><button class="btn btn-primary" id="hide-role">متوجه شدم؛ پنهان کن</button></div>
+      <div id="day-board" class="hidden">
+        <div class="board-meta"><span id="round-label">روز ۱</span><span id="alive-label">۲۴ نفر زنده</span></div>
+        <div id="vote-list" class="vote-list"></div>
+        <div class="actions"><button class="btn btn-quiet" id="back-setup">پایان بازی</button><button class="btn btn-primary" id="next-phase">رفتن به رأی‌گیری</button></div>
+      </div>
+      <div id="result" class="result hidden"></div>
+    </section>
+    <section class="footer-note"><span>MM / 001</span><span>BUILT FOR THE TABLE · MADE TO STAY LOCAL</span></section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
