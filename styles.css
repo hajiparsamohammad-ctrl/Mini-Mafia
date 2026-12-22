@@ -203,4 +203,77 @@ a{color:var(--gold)}
  .action-footer .btn{width:100%}
 }
 @media(max-width:390px){.shell{width:calc(100% - 18px)}.panel{padding:15px}.hero h1{font-size:31px}.roster-grid{grid-template-columns:1fr}.game-head-actions .ghost{padding:9px 11px}.game-stats span{font-size:9px}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}\n\n
+/* Mafia Plus-inspired visual rebuild v1 */
+:root{
+ --bg:#05070a;--bg-soft:#090d12;--panel:#0d1219;--panel-2:#131a23;
+ --line:rgba(95,235,222,.16);--line-strong:rgba(95,235,222,.3);
+ --text:#f2f7f7;--muted:#9aaeb2;--subtle:#60777c;
+ --red:#b5223d;--red-bright:#ef4961;--red-deep:#65162a;
+ --gold:#63e8dc;--gold-soft:#a4fff4;--green:#62d8aa;--blue:#8ba8ff;
+ --radius:16px;--shadow:0 20px 55px rgba(0,0,0,.52);
+}
+@import url(''); 
+body{
+ background:
+  radial-gradient(ellipse at 50% 0%,rgba(13,111,113,.18),transparent 42%),
+  radial-gradient(ellipse at 100% 80%,rgba(123,17,42,.2),transparent 34%),
+  linear-gradient(180deg,#05070a 0%,#090d12 58%,#05070a 100%);
+ font-family:Tahoma,"Segoe UI",sans-serif;
+}
+body:before{
+ opacity:.22;background-size:48px 48px;
+ background-image:linear-gradient(rgba(99,232,220,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(99,232,220,.035) 1px,transparent 1px);
+}
+.ambient.a{background:#a51d3c;opacity:.2}.ambient.b{background:#087e83;opacity:.18}
+.topbar{height:68px;background:rgba(3,6,9,.9);border-bottom-color:rgba(99,232,220,.16);box-shadow:0 8px 30px #0008}
+.brand-mark{border-radius:11px;background:linear-gradient(145deg,#21b7b2,#075d64);box-shadow:0 0 24px #19c9bf55}
+.brand b{letter-spacing:2px}.brand small{font-size:10px}
+.offline{border-color:#63e8dc35;background:#63e8dc0c;color:#a8e8e2}
+.offline i{background:#63e8dc;box-shadow:0 0 12px #63e8dc}
+.eyebrow{color:var(--gold);letter-spacing:2.4px}
+.hero{padding:48px 0 28px}
+.hero h1 em{background:linear-gradient(90deg,#78fff0,#1cb9b7 58%,#d94c68);-webkit-background-clip:text;background-clip:text}
+.hero:after{border-color:#63e8dc12;box-shadow:0 0 0 28px #63e8dc08,0 0 0 58px #63e8dc05}
+.hero-stats div{border-radius:13px;border-color:#63e8dc20;background:linear-gradient(145deg,#102027dd,#0a1017dd)}
+.hero-stats strong{color:#7ef8e9;text-shadow:0 0 18px #42e7d855}
+.panel{background:linear-gradient(145deg,rgba(13,20,28,.97),rgba(7,11,17,.98));border-color:#63e8dc22;border-radius:17px;box-shadow:0 20px 60px #0008}
+.section-head{border-color:#63e8dc20}
+.step,.count{border-color:#63e8dc30;color:#7ceee2;background:#63e8dc0c}
+.field{color:#d7e8e8}
+.field input,.field select{background:#080e14;border-color:#29434a;border-radius:10px;color:#f1ffff}
+.field input:focus,.field select:focus{border-color:#63e8dc;box-shadow:0 0 0 3px #63e8dc18;background:#0b171d}
+.player-row{background:linear-gradient(110deg,#101923,#0a1017);border-color:#294149;border-radius:10px}
+.player-row:focus-within{border-color:#63e8dc88;background:#102127}
+.manual-role{background:#101b22;color:#7ceee2;border-color:#31535a}
+.seat-controls button{background:#111c23;color:#b8d5d6;border-color:#29434a}
+.seat-controls button:hover{background:#63e8dc18;color:#8efff2;border-color:#63e8dc66}
+.btn,.ghost{border-radius:10px}
+.btn.primary{background:linear-gradient(115deg,#c52e49,#77172d 75%,#4e1021);border-color:#ff829533;box-shadow:0 8px 25px #a91c3b42}
+.btn.quiet,.ghost{background:#101820;color:#d9eeee;border-color:#29434a}
+.btn.quiet:hover,.ghost:hover{border-color:#63e8dc66;background:#63e8dc12}
+.phase-pill,.team-tag{border-color:#ed49615c;color:#ff8c9d;background:#a91e371c}
+.game-stats div{background:linear-gradient(110deg,#102027,#0b1118);border-color:#63e8dc22;border-radius:12px}
+.game-stats b{color:#80f5e9}
+.reveal-panel{background:radial-gradient(ellipse at 50% 0%,#16404a88,transparent 58%),linear-gradient(145deg,#111a23,#080d13)}
+.secret-icon{color:#78f4e8;background:#0e2b31;border-color:#63e8dc55;box-shadow:0 0 32px #20c9c044}
+.role-info{background:linear-gradient(145deg,#14252d,#0b121a);border-color:#63e8dc44}
+.role-info h3{color:#8ef7ed}
+.timer{background:#080e14;border-color:#31535a}
+.timer b{color:#83f5e9}
+.narration{background:linear-gradient(100deg,#123138aa,#11131b);border-color:#63e8dc25;color:#e3ffff}
+.narrator-controls,.night-actions-panel,.night-result,.board-bottom>div{background:#080e14;border-color:#29434a}
+.action-card{background:linear-gradient(145deg,#14212a,#0b1118);border-color:#29434a}
+.action-card h4,.zodiac-chaos-panel h3{color:#8ef7ed}
+.action-card select,.vote-row select,.zodiac-chaos-panel select{background:#080e14;border-color:#31535a}
+.zodiac-chaos-panel{background:#14252a;border-color:#63e8dc44}
+.status-item{background:#111b23;border-color:#203942}
+.result-panel{background:radial-gradient(ellipse at 50% 0%,#17404788,transparent 65%),#0b1219}
+.result-panel h2{color:#8ef7ed}
+.toast{background:#101c23;border-color:#63e8dc44}
+@media(max-width:700px){
+ .topbar{height:62px}
+ .hero{padding:30px 0 20px}
+ .panel{border-radius:14px}
+ .game-stats div{border-radius:10px}
+}
