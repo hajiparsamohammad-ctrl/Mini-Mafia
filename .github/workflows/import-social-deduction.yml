@@ -41,7 +41,7 @@ jobs:
           rm -rf upstream
           rsync -a --delete \
             --exclude='/.git/' \
-            --exclude='/.github/workflows/import-social-deduction.yml' \
+            --exclude='/.github/workflows/' \
             --exclude='/SOURCE_REVIEW.md' \
             /tmp/social-deduction-source/ ./
           rm -rf /tmp/social-deduction-source
