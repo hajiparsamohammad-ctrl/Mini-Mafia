@@ -17,3 +17,11 @@
 .zodiac-chaos-panel h3{margin:0 0 8px;color:var(--gold)}
 .zodiac-chaos-panel .field{max-width:420px;margin:12px 0}
 .zodiac-chaos-panel select{width:100%;background:#11141d;color:white;border:1px solid var(--line);border-radius:8px;padding:10px}
+
+.narrator-controls{margin:14px 0 18px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#11141d}
+.narrator-voice{max-width:280px;margin:0 0 12px}
+.narrator-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.voice-status{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.8}
+.voice-progress{display:block;width:100%;height:6px;margin-top:8px;accent-color:var(--gold)}
+.voice-progress[hidden]{display:none}
+@media(max-width:620px){.narrator-buttons .btn{flex:1 1 100%}.narrator-voice{max-width:none}}
