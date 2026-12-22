@@ -457,7 +457,7 @@ test("last-move phase cannot end before resolution and increments the round once
  };
  assert.equal(engine.transitionPhase(state,"night").ok,false);
  const resolved=engine.transitionPhase({...state,lastMoveResolved:true},"night");
- assert.equal(resolved.ok,true);
+ assert.equal(resolved.ok,true,JSON.stringify(resolved));
  assert.equal(resolved.state.round,2);
  assert.equal(resolved.state.pendingLastMovePlayerId,null);
 });
