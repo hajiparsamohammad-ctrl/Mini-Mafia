@@ -78,11 +78,149 @@
     return null;
   }
 
+
+  function clonePlayers(players) {
+    return players.map(player => ({
+      ...player,
+      role: { ...player.role, abilities: [...(player.role.abilities || [])], uses: { ...(player.role.uses || {}) } },
+      abilityUses: { ...(player.abilityUses || {}) }
+    }));
+  }
+
+  function findRole(players, roleId) {
+    return players.find(player => player.alive && player.role.id === roleId) || null;
+  }
+
+  function consume(player, ability, limit) {
+    const used = player.abilityUses[ability] || 0;
+    if (used >= limit) return false;
+    player.abilityUses[ability] = used + 1;
+    return true;
+  }
+
+  function resolveGodfatherNight(players, actions, options = {}) {
+    const round = Number.isInteger(options.round) ? options.round : 1;
+    const next = clonePlayers(players);
+    const events = [];
+    const reports = {};
+    const byId = id => next.find(player => player.id === id) || null;
+    const matador = findRole(next, "matador");
+    const doctor = findRole(next, "doctor_watson");
+    const kane = findRole(next, "citizen_kane");
+    const constantine = findRole(next, "constantine");
+    const godfatherPlayer = findRole(next, "godfather");
+    const saul = findRole(next, "saul");
+    const blockedIds = new Set();
+    const protectedIds = new Set();
+
+    if (matador && actions.matadorTargetId != null) {
+      if (actions.matadorTargetId === options.previousMatadorTargetId) {
+        events.push({ type: "invalid", message: "Matador cannot repeat the previous target." });
+      } else {
+        const target = byId(actions.matadorTargetId);
+        if (target && target.alive) {
+          blockedIds.add(target.id);
+          events.push({ type: "blocked", targetId: target.id });
+        }
+      }
+    }
+
+    if (doctor && actions.doctorTargetId != null && !blockedIds.has(doctor.id)) {
+      const target = byId(actions.doctorTargetId);
+      if (target && target.alive) {
+        if (target.id === doctor.id && !consume(doctor, "self_protect", 1)) {
+          events.push({ type: "invalid", message: "Doctor's self-protection has already been used." });
+        } else {
+          protectedIds.add(target.id);
+          events.push({ type: "protected", targetId: target.id });
+        }
+      }
+    }
+
+    const choice = actions.mafiaChoice || null;
+    if (choice && choice.mode === "eliminate" && choice.targetId != null) {
+      const target = byId(choice.targetId);
+      if (target && target.alive) {
+        const armorAvailable = target.role.id === "godfather" && consume(target, "night_armor", 1);
+        if (protectedIds.has(target.id) || armorAvailable) {
+          events.push({ type: "saved", targetId: target.id });
+        } else {
+          target.alive = false;
+          target.eliminatedRound = round;
+          target.eliminationPhase = "night";
+          events.push({ type: "eliminated", targetId: target.id, source: "mafia" });
+        }
+      }
+    } else if (choice && choice.mode === "sixth_sense" && choice.targetId != null && godfatherPlayer) {
+      const target = byId(choice.targetId);
+      if (target && target.alive && consume(godfatherPlayer, "sixth_sense", 1)) {
+        if (target.role.id === choice.guessedRoleId) {
+          target.alive = false;
+          target.eliminatedRound = round;
+          target.eliminationPhase = "night";
+          events.push({ type: "eliminated", targetId: target.id, source: "sixth_sense" });
+        } else {
+          events.push({ type: "special_guess_missed", targetId: target.id });
+        }
+      }
+    } else if (choice && choice.mode === "recruit" && choice.targetId != null && saul) {
+      const target = byId(choice.targetId);
+      const mafiaPreviouslyEliminated = options.mafiaPreviouslyEliminated === true;
+      if (target && target.alive && mafiaPreviouslyEliminated && target.role.id === "citizen" && consume(saul, "recruit_simple_town", 1)) {
+        target.role = { ...target.role, id: "recruited_citizen", team: "mafia", name: "شهروند جذب‌شده" };
+        events.push({ type: "recruited", targetId: target.id });
+      } else {
+        events.push({ type: "invalid", message: "Recruitment conditions were not met." });
+      }
+    }
+
+    if (kane && actions.kaneTargetId != null && !blockedIds.has(kane.id) && consume(kane, "investigate_mafia", 1)) {
+      const target = byId(actions.kaneTargetId);
+      if (target && target.alive) reports.kane = { targetId: target.id, result: target.role.team === "mafia" };
+    }
+
+    if (constantine && actions.constantineTargetId != null && !blockedIds.has(constantine.id) && consume(constantine, "revive", 1)) {
+      const target = byId(actions.constantineTargetId);
+      if (target && !target.alive && target.eliminationPhase === "night" && target.eliminatedRound < round) {
+        target.alive = true;
+        delete target.eliminatedRound;
+        delete target.eliminationPhase;
+        events.push({ type: "revived", targetId: target.id });
+      } else {
+        events.push({ type: "invalid", message: "The selected player is not eligible for revival." });
+      }
+    }
+
+    if (round === 1 && actions.nostradamusScanIds) {
+      const nostradamus = findRole(next, "nostradamus");
+      const ids = [...new Set(actions.nostradamusScanIds)];
+      if (nostradamus && ids.length === 3 && ids.every(id => {
+        const target = byId(id);
+        return target && target.alive && target.id !== nostradamus.id;
+      }) && consume(nostradamus, "intro_scan", 1)) {
+        reports.nostradamus = {
+          selectedIds: ids,
+          mafiaCount: ids.filter(id => byId(id).role.team === "mafia").length
+        };
+      }
+    }
+
+    return {
+      players: next,
+      events,
+      reports,
+      blockedIds: [...blockedIds],
+      protectedIds: [...protectedIds],
+      previousMatadorTargetId: actions.matadorTargetId ?? options.previousMatadorTargetId ?? null
+    };
+  }
+
   root.MiniMafiaEngine = Object.freeze({
     getScenario,
     buildDeck,
     getNightOrder,
     countFactions,
-    evaluateGodfatherWinner
+    evaluateGodfatherWinner,
+    resolveGodfatherNight
   });
 })(typeof window !== "undefined" ? window : globalThis);
