@@ -721,3 +721,19 @@ test("Classic full round completes reveal, night, speaking, nomination, defense,
   assert.equal(nextNight.state.nightResolved,false);
   assert.equal(nextNight.state.speakerOrder,undefined);
 });
+
+test("Face Change transfers Godfather role armor state with the role", () => {
+  const players=[
+    {id:"out",name:"Out",seat:1,alive:false,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"g",name:"Godfather",seat:2,alive:true,godfatherArmorUsed:true,role:{id:"godfather",team:"mafia"},abilityUses:{}},
+    {id:"c",name:"Citizen",seat:3,alive:true,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"d",name:"Doctor",seat:4,alive:true,role:{id:"doctor_watson",team:"town"},abilityUses:{}},
+    {id:"m",name:"Matador",seat:5,alive:true,role:{id:"matador",team:"mafia"},abilityUses:{}}
+  ];
+  const result=engine.resolveLastMove(players,{playerId:"out",cardId:"face_change",targetId:"g"},{nextRound:2});
+  assert.equal(result.ok,true);
+  assert.equal(result.players.find(p=>p.id==="out").role.id,"godfather");
+  assert.equal(result.players.find(p=>p.id==="out").godfatherArmorUsed,true);
+  assert.equal(result.players.find(p=>p.id==="g").role.id,"citizen");
+  assert.equal(result.players.find(p=>p.id==="g").godfatherArmorUsed,undefined);
+});

@@ -440,6 +440,9 @@
       const leavingUses={...(exiter.abilityUses||{})},targetUses={...(target.abilityUses||{})};
       exiter.role=targetRole;target.role=leavingRole;
       exiter.abilityUses=targetUses;target.abilityUses=leavingUses;
+      const exiterArmorUsed=exiter.godfatherArmorUsed,targetArmorUsed=target.godfatherArmorUsed;
+      if(targetArmorUsed===undefined)delete exiter.godfatherArmorUsed;else exiter.godfatherArmorUsed=targetArmorUsed;
+      if(exiterArmorUsed===undefined)delete target.godfatherArmorUsed;else target.godfatherArmorUsed=exiterArmorUsed;
       target.roleRevealed=false;
       result.events.push({type:"face_changed",playerId:exiter.id,targetId:target.id});
     }else if(card.id==="beautiful_mind"){
