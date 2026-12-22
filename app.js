@@ -45,7 +45,7 @@ function renderRoster(){
  $("teamCount").max=Math.max(1,count-1);
  if(Number($("teamCount").value)>=count)$("teamCount").value=Math.max(1,Math.floor(count/4));
 }
-function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
+function shuffle(a){const x=a.slice();for(let i=x.length-1;i>0;i--){const j=secureRandomIndex(i+1);[x[i],x[j]]=[x[j],x[i]]}return x}
 function snapshot(){if(game)undoStack.push(JSON.stringify(game));if(undoStack.length>40)undoStack.shift()}
 function log(message){game.log.unshift({round:game.round,phase:game.phase,message});game.log=game.log.slice(0,80)}
 function save(){
