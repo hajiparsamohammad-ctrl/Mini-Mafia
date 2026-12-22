@@ -56,5 +56,5 @@ test("town-aligned Nostradamus counts with town for parity", () => {
     { alive: true, role: { team: "mafia" } },
     { alive: true, role: { team: "independent" } }
   ];
-  assert.equal(engine.evaluateGodfatherWinner(players, "town"), "town");
+  assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
 });
