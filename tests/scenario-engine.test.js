@@ -58,3 +58,50 @@ test("town-aligned Nostradamus counts with town for parity", () => {
   ];
   assert.equal(engine.evaluateGodfatherWinner(players, "town"), null);
 });
+
+
+test("night resolution applies protection before a standard team elimination", () => {
+  const players = [
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },
+    { id: "d", alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} }
+  ];
+  const result = engine.resolveGodfatherNight(players, {
+    doctorTargetId: "c",
+    mafiaChoice: { mode: "eliminate", targetId: "c" }
+  });
+  assert.equal(result.players.find(p => p.id === "c").alive, true);
+  assert.ok(result.events.some(e => e.type === "saved" && e.targetId === "c"));
+});
+
+test("Matador cannot repeat the previous target", () => {
+  const players = [
+    { id: "m", alive: true, role: { id: "matador", team: "mafia" } },
+    { id: "d", alive: true, role: { id: "doctor_watson", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { matadorTargetId: "d" }, { previousMatadorTargetId: "d" });
+  assert.deepEqual(result.blockedIds, []);
+  assert.ok(result.events.some(e => e.type === "invalid"));
+});
+
+test("Nostradamus intro report counts the selected mafia roles", () => {
+  const players = [
+    { id: "n", alive: true, role: { id: "nostradamus", team: "independent", uses: { intro_scan: 1 } }, abilityUses: {} },
+    { id: "g", alive: true, role: { id: "godfather", team: "mafia" } },
+    { id: "s", alive: true, role: { id: "saul", team: "mafia" } },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const result = engine.resolveGodfatherNight(players, { nostradamusScanIds: ["g", "s", "c"] }, { round: 1 });
+  assert.equal(result.reports.nostradamus.mafiaCount, 2);
+});
+
+test("Saul recruitment is limited to a simple citizen after a mafia exit", () => {
+  const players = [
+    { id: "s", alive: true, role: { id: "saul", team: "mafia" }, abilityUses: {} },
+    { id: "c", alive: true, role: { id: "citizen", team: "town" } }
+  ];
+  const denied = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "recruit", targetId: "c" } }, { mafiaPreviouslyEliminated: false });
+  assert.equal(denied.players.find(p => p.id === "c").role.team, "town");
+  const accepted = engine.resolveGodfatherNight(players, { mafiaChoice: { mode: "recruit", targetId: "c" } }, { mafiaPreviouslyEliminated: true });
+  assert.equal(accepted.players.find(p => p.id === "c").role.team, "mafia");
+});
