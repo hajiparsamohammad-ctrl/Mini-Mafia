@@ -1,42 +1,33 @@
 # Mini Mafia
 
-A bilingual (Persian / English) offline pass-and-play Mafia game adapted from **Mafia Doctor** by Srusti-26.
+A fresh, offline-first Persian/English Mafia moderator app. The current rebuild is an independent implementation inspired by the publicly listed feature set of Mafia Plus; it does not reuse Mafia Plus code, branding, artwork, or audio.
 
-## Upstream source and license
+## Implemented in this rebuild
 
-- Original repository: https://github.com/Srusti-26/mafia-doctor
-- License: MIT
-- Upstream copyright: Copyright (c) 2026 Srusti
-- The upstream MIT license is preserved in [LICENSE](./LICENSE).
+- Persian-first interface with RTL layout and an English toggle.
+- Game setup for 4–35 players, editable names, and seat reordering.
+- Godfather, Zodiac, and Classic setup labels with configurable hidden-team size.
+- Random role distribution and manual per-player role-slot assignment.
+- Pass-and-play private role reveal.
+- Moderator-controlled night, discussion, and voting phases.
+- Optional night outcome recording, vote tally, tie detection, and elimination.
+- Player status board, event log, a 5-minute discussion timer, and undo for recorded state changes.
+- Persian/English browser speech synthesis when the device provides a suitable voice; on-screen narration remains available as fallback.
+- Offline PWA shell and local browser storage for names and game state snapshots.
 
-## Current app
+## Important limitations — not a finished Mafia Plus equivalent yet
 
-- Single-file HTML/CSS/Vanilla JavaScript; no framework or build step.
-- Offline-first, pass-and-play flow on one shared device.
-- Language toggle: Persian (RTL) and English (LTR).
-- Narrator uses the browser's installed speech voices for the selected language. If a matching voice is unavailable, the on-screen narration remains available.
-- Player capacity: 4–24.
-- Classic mode plus Godfather and Zodiac role decks.
-- Scenario role assignment is shuffled and each role is privately revealed to its player.
+- Scenario role decks are currently simplified placeholders. They are not verified tournament-accurate Godfather or Zodiac rulesets.
+- Night abilities are not yet executed through a complete role-by-role action queue. The moderator records the night outcome.
+- The current victory check treats all hidden-team roles as one team; three-sided Zodiac victory/alliance rules are not implemented.
+- No automatic game restoration after closing/reloading has been verified.
+- Speech quality and availability depend on the browser and installed device voices.
+- This update has not yet been run through a real browser/device playthrough. Do not treat it as release-ready.
 
-## Scenario implementation status
+## Run locally
 
-See [SCENARIOS.md](./SCENARIOS.md) for role lists, the selected ruleset variants, and the distinction between automated and moderator-assisted abilities.
+Serve this directory over HTTP (for example, with any static file server) and open index.html. The service worker is registered only on HTTP(S). No framework or package installation is required.
 
-Some advanced character abilities and edge-case victory rules are not automated yet. The current scenario modes are an MVP foundation, not a claim of full tournament-rule compliance.
+## Privacy and project boundaries
 
-## Testing status
-
-- Inline JavaScript syntax has been checked.
-- A real browser playthrough, device-specific speech test, and offline/PWA validation have **not** yet been completed.
-- Do not treat the current commit as a fully QA-approved release.
-
-## Data and privacy
-
-- Game state currently runs locally in the browser.
-- No Supabase connection is used.
-- Never connect this project to or modify the NOTO Supabase project.
-
-## Asset note
-
-The upstream HTML referenced seven background images in an `assets/` directory. Those binary assets were not transferred, so the references were replaced with CSS gradient backgrounds.
+Game state is stored in the browser's local storage. No server, Supabase, or external database is used. This project is separate from NOTO.
