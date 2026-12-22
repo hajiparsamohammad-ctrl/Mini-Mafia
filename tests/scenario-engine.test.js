@@ -609,3 +609,17 @@ test("Classic night cannot transition to discussion until actions are confirmed"
   assert.equal(engine.transitionPhase({...state,nightResolved:true},"discussion").ok,true);
 });
 
+
+
+test("Classic Detective can still receive the simultaneous investigation result if Mafia kills that target", () => {
+  const players=[
+    {id:"m",name:"M",alive:true,role:{id:"mafia",team:"secret"},abilityUses:{}},
+    {id:"d",name:"D",alive:true,role:{id:"doctor",team:"town"},abilityUses:{}},
+    {id:"i",name:"I",alive:true,role:{id:"detective",team:"town"},abilityUses:{}},
+    {id:"c",name:"C",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"x",name:"X",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveClassicNight(players,{mafiaTargetId:"c",detectiveTargetId:"c"},{round:1});
+  assert.equal(result.players.find(p=>p.id==="c").alive,false);
+  assert.deepEqual(result.reports.detective,{targetId:"c",isMafia:false});
+});
