@@ -835,6 +835,8 @@ function narrateFa(message){
     'روز آغاز شد. زمان گفت‌وگو و بررسی نظرات بازیکنان است.':'The day has begun. It is time to discuss and examine the players’ claims.',
     'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.',
     'رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.':'The vote ended without a final selection. The game continues.',
+    'صبح شد. گزارش شب آماده است. نتیجه را روی صفحه مشاهده کنید.':'Morning has arrived. The night report is ready on the screen.',
+    'صبح شد. در این شب اتفاقی برای گزارش ثبت نشده است.':'Morning has arrived. Nothing happened during the night.',
     'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.'
   };
   const spokenMessage = appLanguage === 'en' ? (EN[message] || message.replace(/^شب شماره (\d+) آغاز شد.*$/, 'Night $1 has begun. Please remain quiet and pass the phone in turn.').replace(/ از ادامه بازی خارج شد.*$/, ' has been eliminated from the game.')) : message;
@@ -1342,8 +1344,7 @@ function resolveNight(){
       const targetId=Number(leaders[0]),target=playerById(targetId);
       const protectedByGuard=target?.role==='godfather'&&alivePlayers().some(p=>p.role==='guard');
       const zodiacImmune=target?.role==='zodiac';
-      const blocked=game.night.blockedTarget===targetId;
-      if(targetId!==savedId&&!protectedByGuard&&!zodiacImmune&&!blocked)deaths.add(targetId);
+      if(targetId!==savedId&&!protectedByGuard&&!zodiacImmune)deaths.add(targetId);
       else lines.push('<div class="line"><span class="ic">🛡️</span><span>The team action was prevented.</span></div>');
     }
   }
@@ -1622,7 +1623,7 @@ function showFinalReveal(){
   renderInto(`
     <div class="eyebrow">Final Reveal</div>
     <h2 class="screen-title">🎭 The Truth Revealed</h2>
-    <p class="screen-sub">Winner: <b style="color:${game.winner === 'mafia' ? 'var(--mafia)' : 'var(--civilian)'}">${game.winner === 'mafia' ? 'Mafia' : 'Civilians'}</b></p>
+    <p class="screen-sub">Winner: <b style="color:${game.winner === 'mafia' ? 'var(--mafia)' : 'var(--civilian)'}">${game.winner === 'mafia' ? 'Mafia' : game.winner === 'zodiac' ? 'Zodiac' : 'Civilians'}</b></p>
     <div class="reveal-table">${rows}</div>
     <div class="btn-row">
       <button class="btn btn-purple" onclick="playAgainSameGroup()">🔁 Play Again</button>
