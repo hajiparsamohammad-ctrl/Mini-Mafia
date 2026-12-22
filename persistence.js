@@ -50,6 +50,16 @@
         return { ok: false, error: "Ability-use state is invalid." };
       }
     }
+    if (game.kanePendingElimination !== undefined && game.kanePendingElimination !== null) {
+      const pending = game.kanePendingElimination;
+      const player = pending && game.players.find(item => item.id === pending.playerId);
+      const target = pending && game.players.find(item => item.id === pending.targetId);
+      if (!pending || typeof pending !== "object" || !player || !player.alive ||
+          player.role.id !== "citizen_kane" || !target || !target.alive ||
+          player.id === target.id || !Number.isInteger(pending.afterRound) || pending.afterRound < 1) {
+        return { ok: false, error: "Citizen Kane pending-exit state is invalid." };
+      }
+    }
     if (game.phase === "reveal" && (!Number.isInteger(game.revealIndex) || game.revealIndex < 0 || game.revealIndex > game.players.length)) {
       return { ok: false, error: "Role reveal index is invalid." };
     }

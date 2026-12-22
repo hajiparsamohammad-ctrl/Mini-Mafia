@@ -488,6 +488,16 @@
       ids.add(player.id);
       seats.add(player.seat);
     }
+    if (state.kanePendingElimination !== undefined && state.kanePendingElimination !== null) {
+      const pending = state.kanePendingElimination;
+      const player = pending && state.players.find(item => item.id === pending.playerId);
+      const target = pending && state.players.find(item => item.id === pending.targetId);
+      if (!pending || typeof pending !== "object" || !player || !player.alive ||
+          player.role.id !== "citizen_kane" || !target || !target.alive ||
+          player.id === target.id || !Number.isInteger(pending.afterRound) || pending.afterRound < 1) {
+        return { ok: false, error: "Citizen Kane pending-exit state is invalid." };
+      }
+    }
     if (state.phase === "reveal" && (!Number.isInteger(state.revealIndex) || state.revealIndex < 0 || state.revealIndex > state.players.length)) {
       return { ok: false, error: "Role reveal position is invalid." };
     }

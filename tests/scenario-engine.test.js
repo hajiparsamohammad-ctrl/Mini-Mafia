@@ -655,3 +655,18 @@ test("Classic scenario metadata exposes role definitions and night order", () =>
   assert.deepEqual(engine.getNightOrder("classic",1).map(step=>step.id),["mafia_team","doctor","detective"]);
   assert.equal(engine.getNightOrder("classic",2).length,3);
 });
+
+test("pending Citizen Kane exit requires valid living player references", () => {
+  const players=[
+    {id:"k",name:"Kane",seat:1,alive:true,role:{id:"citizen_kane",team:"town"}},
+    {id:"g",name:"Godfather",seat:2,alive:true,role:{id:"godfather",team:"mafia"}},
+    {id:"t1",name:"T1",seat:3,alive:true,role:{id:"citizen",team:"town"}},
+    {id:"t2",name:"T2",seat:4,alive:true,role:{id:"citizen",team:"town"}},
+    {id:"t3",name:"T3",seat:5,alive:true,role:{id:"citizen",team:"town"}}
+  ];
+  const state={scenario:"godfather",phase:"night",round:2,log:[],players,
+    kanePendingElimination:{playerId:"k",targetId:"g",afterRound:2}};
+  assert.equal(engine.validateGameState(state).ok,true);
+  assert.equal(engine.validateGameState({...state,kanePendingElimination:{playerId:"k",targetId:"missing",afterRound:2}}).ok,false);
+  assert.equal(engine.validateGameState({...state,kanePendingElimination:{playerId:"t1",targetId:"g",afterRound:2}}).ok,false);
+});

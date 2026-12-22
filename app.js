@@ -542,14 +542,16 @@ function changePhase(){
  if(target==="discussion"&&game.scenario==="godfather"&&game.kanePendingElimination){
   const pending=game.kanePendingElimination;
   const kaneExit=window.MiniMafiaEngine.resolvePendingKaneExit(game.players,pending,game.round);
-  game.kanePendingElimination=null;
   if(kaneExit.ok&&kaneExit.exitedPlayerId){
+   game.kanePendingElimination=null;
    game.players=kaneExit.players;
    const kane=game.players.find(p=>p.id===kaneExit.exitedPlayerId);
    log(lang==="fa"?(kane.name+" در آغاز روز به‌دلیل استعلام مثبت همشهری کین از بازی خارج شد."):
     (kane.name+" was removed at daybreak after Citizen Kane's positive report."));
    const winner=checkWinner();
    if(winner){game.winner=winner;save();showWinner();return}
+  }else if(kaneExit.ok&&pending.afterRound<=game.round){
+   game.kanePendingElimination=null;
   }
  }
  save();renderBoard();

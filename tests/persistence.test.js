@@ -120,3 +120,16 @@ test("speaker timer duration is saved and only supported presets are accepted", 
   assert.equal(persistence.validateGame(invalid).ok, false);
 });
 
+test("pending Citizen Kane exit is validated before a save can be recovered", () => {
+  const game=sampleGame(2);
+  game.scenario="godfather";
+  game.kanePendingElimination={playerId:"p1",targetId:"p2",afterRound:2};
+  game.players[0].role={id:"citizen_kane",name:"Citizen Kane",team:"town"};
+  game.players[1].role={id:"godfather",name:"Godfather",team:"mafia"};
+  assert.equal(persistence.validateGame(game).ok,true);
+  const invalid=sampleGame(2);
+  invalid.scenario="godfather";
+  invalid.kanePendingElimination={playerId:"p1",targetId:"missing",afterRound:2};
+  invalid.players[0].role={id:"citizen_kane",name:"Citizen Kane",team:"town"};
+  assert.equal(persistence.validateGame(invalid).ok,false);
+});
