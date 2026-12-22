@@ -670,3 +670,54 @@ test("pending Citizen Kane exit requires valid living player references", () => 
   assert.equal(engine.validateGameState({...state,kanePendingElimination:{playerId:"k",targetId:"missing",afterRound:2}}).ok,false);
   assert.equal(engine.validateGameState({...state,kanePendingElimination:{playerId:"t1",targetId:"g",afterRound:2}}).ok,false);
 });
+
+test("Classic full round completes reveal, night, speaking, nomination, defense, voting, and next night", () => {
+  const players=[
+    {id:"p1",name:"Mafia",seat:1,alive:true,role:{id:"mafia",team:"secret",name:"Mafia"},abilityUses:{}},
+    {id:"p2",name:"Doctor",seat:2,alive:true,role:{id:"doctor",team:"town",name:"Doctor"},abilityUses:{}},
+    {id:"p3",name:"Detective",seat:3,alive:true,role:{id:"detective",team:"town",name:"Detective"},abilityUses:{}},
+    {id:"p4",name:"Citizen A",seat:4,alive:true,role:{id:"citizen",team:"town",name:"Citizen"},abilityUses:{}},
+    {id:"p5",name:"Citizen B",seat:5,alive:true,role:{id:"citizen",team:"town",name:"Citizen"},abilityUses:{}}
+  ];
+  const initial={scenario:"classic",phase:"reveal",round:1,revealIndex:5,log:[],players};
+  const toNight=engine.transitionPhase(initial,"night");
+  assert.equal(toNight.ok,true);
+  const night=engine.resolveClassicNight(toNight.state.players,{
+    mafiaTargetId:"p4",doctorTargetId:"p4",detectiveTargetId:"p1"
+  },{round:1});
+  assert.equal(night.ok,true);
+  assert.equal(night.players.find(p=>p.id==="p4").alive,true);
+  assert.equal(night.reports.detective.isMafia,true);
+  const toDay=engine.transitionPhase({...toNight.state,players:night.players,nightResolved:true},"discussion");
+  assert.equal(toDay.ok,true);
+  let speaking=toDay.state,steps=0,result;
+  do {
+    result=engine.advanceSpeaker(speaking);
+    assert.equal(result.ok,true);
+    speaking=result.state;
+    steps++;
+  } while(!result.done&&steps<7);
+  assert.equal(result.done,true);
+  assert.equal(speaking.speakerIndex,speaking.speakerOrder.length);
+  const nomination=engine.transitionPhase(speaking,"nomination");
+  assert.equal(nomination.ok,true);
+  const defense=engine.transitionPhase({...nomination.state,dayCandidates:["p1"]},"defense");
+  assert.equal(defense.ok,true);
+  const voting=engine.transitionPhase({...defense.state,defenseIndex:1},"voting");
+  assert.equal(voting.ok,true);
+  const tally=engine.tallyVotes(voting.state.players,["p1"],[
+    {voterId:"p1",targetId:null},
+    {voterId:"p2",targetId:"p1"},
+    {voterId:"p3",targetId:"p1"},
+    {voterId:"p4",targetId:"p1"},
+    {voterId:"p5",targetId:"p1"}
+  ]);
+  assert.equal(tally.ok,true);
+  assert.deepEqual(tally.leaders,["p1"]);
+  const eliminated=voting.state.players.map(p=>p.id==="p1"?{...p,alive:false}:p);
+  const nextNight=engine.transitionPhase({...voting.state,players:eliminated,dayResultResolved:true},"night");
+  assert.equal(nextNight.ok,true);
+  assert.equal(nextNight.state.round,2);
+  assert.equal(nextNight.state.nightResolved,false);
+  assert.equal(nextNight.state.speakerOrder,undefined);
+});
