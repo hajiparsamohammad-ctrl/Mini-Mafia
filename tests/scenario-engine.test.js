@@ -452,7 +452,7 @@ test("beautiful mind returns a player only when the exact role guess is correct"
 test("last-move phase cannot end before resolution and increments the round once resolved",()=>{
  const state={
   scenario:"godfather",phase:"last_move",round:1,log:[],dayResultResolved:true,
-  pendingLastMovePlayerId:"a",lastMoveDeckRemaining:["identity_disclosure"],
+  pendingLastMovePlayerId:"a",lastMoveCardId:"identity_disclosure",lastMoveDeckRemaining:["silence_sheep"],
   players:Array.from({length:11},(_,i)=>({id:String.fromCharCode(97+i),name:"P"+i,seat:i+1,alive:i!==0,role:{team:"town"}}))
  };
  assert.equal(engine.transitionPhase(state,"night").ok,false);
