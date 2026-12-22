@@ -75,6 +75,22 @@
     return null;
   }
 
+  function buildClassicDeck(playerCount, mafiaCount) {
+    if (!Number.isInteger(playerCount) || playerCount < 5 || playerCount > 59 ||
+        !Number.isInteger(mafiaCount) || mafiaCount < 1 || mafiaCount >= playerCount) return null;
+    const deck = [];
+    const mafia = { id:"mafia", name:"مافیا", team:"secret", abilities:["team_kill"], uses:{}, description:"عضو تیم مافیا؛ در انتخاب گروهی هدف شب مشارکت می‌کند." };
+    const doctor = { id:"doctor", name:"دکتر", team:"town", abilities:["protect"], uses:{}, description:"هر شب می‌تواند از یک بازیکن زنده در برابر حذف شبانه محافظت کند." };
+    const detective = { id:"detective", name:"کارآگاه", team:"town", abilities:["investigate"], uses:{}, description:"هر شب می‌تواند وضعیت مافیایی یک بازیکن زنده را بررسی کند؛ نتیجه فقط به گرداننده گزارش می‌شود." };
+    const citizen = { id:"citizen", name:"شهروند ساده", team:"town", abilities:[], uses:{}, description:"توانایی شبانه ندارد و با گفت‌وگو و رأی‌گیری به شهر کمک می‌کند." };
+    for (let i=0;i<mafiaCount;i++) deck.push(mafia);
+    const townCount=playerCount-mafiaCount;
+    if (townCount>=1) deck.push(doctor);
+    if (townCount>=2) deck.push(detective);
+    while(deck.length<playerCount)deck.push(citizen);
+    return deck.map(role=>({...role,abilities:[...role.abilities],uses:{...role.uses}}));
+  }
+
   function buildDeck(id, playerCount) {
     const scenario = getScenario(id);
     if (!scenario || !Number.isInteger(playerCount) || playerCount < scenario.minPlayers || playerCount > (scenario.maxPlayers || 59)) return null;
@@ -153,6 +169,52 @@
     if (used >= limit) return false;
     player.abilityUses[ability] = used + 1;
     return true;
+  }
+
+  function resolveClassicNight(players, actions = {}, options = {}) {
+    if (!Array.isArray(players) || !actions || typeof actions !== "object") {
+      return { ok:false, error:"Invalid Classic night input." };
+    }
+    const round=Number.isInteger(options.round)&&options.round>0?options.round:1;
+    const next=clonePlayers(players),events=[],reports={};
+    const byId=id=>next.find(player=>player.id===id)||null;
+    const mafias=next.filter(player=>player.alive&&player.role.id==="mafia");
+    const doctor=findRole(next,"doctor");
+    const detective=findRole(next,"detective");
+    const blockedIds=new Set(next.filter(player=>player.alive&&player.handcuffedUntilRound===round).map(player=>player.id));
+    const protectedIds=new Set();
+    blockedIds.forEach(id=>events.push({type:"blocked",targetId:id,source:"last_move"}));
+    next.forEach(player=>{
+      if(Number.isInteger(player.handcuffedUntilRound)&&player.handcuffedUntilRound<=round)delete player.handcuffedUntilRound;
+    });
+    const eliminate=target=>{
+      target.alive=false;target.eliminatedRound=round;target.eliminationPhase="night";target.eliminationSource="mafia";
+      events.push({type:"eliminated",targetId:target.id,source:"mafia"});
+    };
+    if(doctor&&actions.doctorTargetId!=null&&!blockedIds.has(doctor.id)){
+      const target=byId(actions.doctorTargetId);
+      if(target&&target.alive){
+        protectedIds.add(target.id);
+        events.push({type:"protected",targetId:target.id});
+      }else events.push({type:"invalid",message:"Doctor target must be alive."});
+    }
+    if(actions.mafiaTargetId!=null){
+      const target=byId(actions.mafiaTargetId);
+      const activeMafia=mafias.some(player=>!blockedIds.has(player.id));
+      if(!activeMafia)events.push({type:"team_blocked"});
+      else if(!target||!target.alive||target.role.team==="secret"){
+        events.push({type:"invalid",message:"Mafia target must be a living non-mafia player."});
+      }else if(protectedIds.has(target.id)){
+        events.push({type:"saved",targetId:target.id});
+      }else eliminate(target);
+    }
+    if(detective&&actions.detectiveTargetId!=null&&!blockedIds.has(detective.id)){
+      const target=byId(actions.detectiveTargetId);
+      if(target&&target.alive&&target.id!==detective.id){
+        reports.detective={targetId:target.id,isMafia:target.role.team==="secret"};
+      }else events.push({type:"invalid",message:"Detective target must be another living player."});
+    }
+    return {ok:true,players:next,events,reports,blockedIds:[...blockedIds],protectedIds:[...protectedIds]};
   }
 
   function resolveGodfatherNight(players, actions, options = {}) {
@@ -429,8 +491,9 @@
     if (state.phase === "reveal" && targetPhase === "night" && state.revealIndex !== state.players.length) {
       return { ok: false, error: "Every player must complete private role reveal first." };
     }
-    if (state.phase === "night" && targetPhase === "discussion" && state.scenario === "godfather" && state.nightResolved !== true) {
-      return { ok: false, error: "Godfather night actions must be resolved before day." };
+    if (state.phase === "night" && targetPhase === "discussion" &&
+        (state.scenario === "godfather" || state.scenario === "classic") && state.nightResolved !== true) {
+      return { ok: false, error: "Night actions must be resolved before day." };
     }
     if (state.phase === "discussion" && targetPhase === "nomination" &&
         Array.isArray(state.speakerOrder) && state.speakerOrderRound === state.round &&
@@ -469,6 +532,7 @@
     }
     if ((state.phase === "voting" && targetPhase === "night") || (state.phase === "last_move" && targetPhase === "night")) {
       next.round += 1; next.nightResolved = false;
+      next.classicDetectiveReport = null;
       next.players.forEach(player=>{
         player.vote=null;
         if(Number.isInteger(player.silencedUntilRound)&&player.silencedUntilRound<next.round) delete player.silencedUntilRound;
@@ -538,11 +602,13 @@
 
   root.MiniMafiaEngine = Object.freeze({
     getScenario,
+    buildClassicDeck,
     buildDeck,
     getNightOrder,
     countFactions,
     evaluateGodfatherWinner,
     evaluateZodiacWinner,
+    resolveClassicNight,
     resolveGodfatherNight,
     LAST_MOVE_CARDS,
     drawLastMoveCard,
