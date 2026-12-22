@@ -171,6 +171,21 @@
     return true;
   }
 
+  function resolvePendingKaneExit(players, pending, currentRound) {
+    if (!Array.isArray(players)) return { ok:false, error:"Invalid player list." };
+    const next=clonePlayers(players);
+    if (!pending || !Number.isInteger(currentRound) || !Number.isInteger(pending.afterRound) ||
+        pending.afterRound>currentRound) return {ok:true,players:next,exitedPlayerId:null};
+    const kane=next.find(player=>player.id===pending.playerId);
+    if (!kane || !kane.alive) return {ok:true,players:next,exitedPlayerId:null};
+    kane.alive=false;
+    kane.eliminatedRound=currentRound;
+    kane.eliminationPhase="day";
+    kane.eliminationSource="citizen_kane";
+    kane.vote=null;
+    return {ok:true,players:next,exitedPlayerId:kane.id,targetId:pending.targetId};
+  }
+
   function resolveClassicNight(players, actions = {}, options = {}) {
     if (!Array.isArray(players) || !actions || typeof actions !== "object") {
       return { ok:false, error:"Invalid Classic night input." };
@@ -340,7 +355,7 @@
     }
 
     const kanePendingElimination = reports.kane?.publicReveal && kane && kane.alive
-      ? { playerId: kane.id, targetId: reports.kane.targetId, afterRound: round + 1 }
+      ? { playerId: kane.id, targetId: reports.kane.targetId, afterRound: round }
       : null;
 
     return {
@@ -610,6 +625,7 @@
     evaluateGodfatherWinner,
     evaluateZodiacWinner,
     resolveClassicNight,
+    resolvePendingKaneExit,
     resolveGodfatherNight,
     LAST_MOVE_CARDS,
     drawLastMoveCard,

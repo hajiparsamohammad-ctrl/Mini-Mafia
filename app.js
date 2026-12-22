@@ -539,6 +539,19 @@ function changePhase(){
  if(target==="discussion")log(tr("dayStart"));
  else if(target==="nomination")log(lang==="fa"?"نامزدگیری آغاز شد.":"Nominations started.");
  else log(tr("nightStart"));
+ if(target==="discussion"&&game.scenario==="godfather"&&game.kanePendingElimination){
+  const pending=game.kanePendingElimination;
+  const kaneExit=window.MiniMafiaEngine.resolvePendingKaneExit(game.players,pending,game.round);
+  game.kanePendingElimination=null;
+  if(kaneExit.ok&&kaneExit.exitedPlayerId){
+   game.players=kaneExit.players;
+   const kane=game.players.find(p=>p.id===kaneExit.exitedPlayerId);
+   log(lang==="fa"?(kane.name+" در آغاز روز به‌دلیل استعلام مثبت همشهری کین از بازی خارج شد."):
+    (kane.name+" was removed at daybreak after Citizen Kane's positive report."));
+   const winner=checkWinner();
+   if(winner){game.winner=winner;save();showWinner();return}
+  }
+ }
  save();renderBoard();
 }
 

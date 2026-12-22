@@ -185,7 +185,7 @@ test("Citizen Kane positive report is public and schedules Kane's exit for the n
   const result = engine.resolveGodfatherNight(players, { kaneTargetId: "g" }, { round: 3 });
   assert.equal(result.reports.kane.result, true);
   assert.equal(result.reports.kane.publicReveal, true);
-  assert.deepEqual(result.kanePendingElimination, { playerId: "k", targetId: "g", afterRound: 4 });
+  assert.deepEqual(result.kanePendingElimination, { playerId: "k", targetId: "g", afterRound: 3 });
 });
 
 test("Citizen Kane's report is not announced if he is eliminated that night", () => {
@@ -624,4 +624,24 @@ test("Classic Detective can still receive the simultaneous investigation result 
   const result=engine.resolveClassicNight(players,{mafiaTargetId:"c",detectiveTargetId:"c"},{round:1});
   assert.equal(result.players.find(p=>p.id==="c").alive,false);
   assert.deepEqual(result.reports.detective,{targetId:"c",isMafia:false});
+});
+
+test("Citizen Kane's scheduled exit runs at the beginning of the next day and only once", () => {
+  const players=[
+    {id:"k",name:"Kane",seat:1,alive:true,role:{id:"citizen_kane",team:"town"}},
+    {id:"g",name:"Godfather",seat:2,alive:true,role:{id:"godfather",team:"mafia"}},
+    {id:"t1",name:"T1",seat:3,alive:true,role:{id:"citizen",team:"town"}},
+    {id:"t2",name:"T2",seat:4,alive:true,role:{id:"citizen",team:"town"}},
+    {id:"t3",name:"T3",seat:5,alive:true,role:{id:"citizen",team:"town"}}
+  ];
+  const pending={playerId:"k",targetId:"g",afterRound:3};
+  const early=engine.resolvePendingKaneExit(players,pending,2);
+  assert.equal(early.exitedPlayerId,null);
+  assert.equal(early.players.find(p=>p.id==="k").alive,true);
+  const morning=engine.resolvePendingKaneExit(players,pending,3);
+  assert.equal(morning.exitedPlayerId,"k");
+  assert.equal(morning.players.find(p=>p.id==="k").alive,false);
+  assert.equal(morning.players.find(p=>p.id==="k").eliminationSource,"citizen_kane");
+  const repeated=engine.resolvePendingKaneExit(morning.players,pending,3);
+  assert.equal(repeated.exitedPlayerId,null);
 });
