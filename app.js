@@ -72,7 +72,6 @@ function stopNarratorAudio(){
  if(narratorWorker)narratorWorker.postMessage({type:"cancel",id:narratorActiveId-1});
  narratorSources.forEach(source=>{try{source.stop()}catch{}});
  narratorSources=[];narratorNextPlayAt=0;
- if(narratorAudioContext&&narratorAudioContext.state==="running")narratorAudioContext.suspend().catch(()=>{});
 }
 function queueNarratorChunk(samples,sampleRate){
  if(!narratorAudioContext)narratorAudioContext=new (window.AudioContext||window.webkitAudioContext)({sampleRate});
