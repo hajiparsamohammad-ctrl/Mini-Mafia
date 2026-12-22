@@ -694,10 +694,12 @@ const I18N_EN_FA = [
 ];
 
 function translateMarkup(markup){
-  if (appLanguage === 'en') return markup;
   for (const pair of I18N_EN_FA) {
     const [en, fa] = Array.isArray(pair) ? pair : [null, null];
-    if (en) markup = markup.split(en).join(fa);
+    if (!en) continue;
+    markup = appLanguage === 'fa'
+      ? markup.split(en).join(fa)
+      : markup.split(fa).join(en);
   }
   return markup;
 }
@@ -720,16 +722,8 @@ function applyLanguageShell(){
 function switchLanguage(){
   appLanguage = appLanguage === 'fa' ? 'en' : 'fa';
   localStorage.setItem('miniMafiaLanguage', appLanguage);
-  const rerender = {
-    home: showHome, setup: renderSetup, names: renderNames,
-    roleReveal: () => showRoleCard(game.order[game.orderIndex]),
-    nightBegin: prepareNight
-  };
-  if (rerender[currentScreen]) rerender[currentScreen]();
-  else {
-    const card = document.getElementById('card');
-    if (card) card.innerHTML = translateMarkup(card.innerHTML);
-  }
+  const card = document.getElementById('card');
+  if (card) card.innerHTML = translateMarkup(card.innerHTML);
   applyLanguageShell();
 }
 
@@ -748,7 +742,7 @@ function narrateFa(message){
     'زمان گفت‌وگو به پایان رسید. مرحله رأی‌گیری آغاز می‌شود.':'Discussion time is over. Voting begins now.',
     'رأی‌گیری بدون انتخاب نهایی به پایان رسید. بازی ادامه پیدا می‌کند.':'The vote ended without a final selection. The game continues.'
   };
-  const spokenMessage = appLanguage === 'en' ? (EN[message] || message) : message;
+  const spokenMessage = appLanguage === 'en' ? (EN[message] || message.replace(/^شب شماره (\\d+) آغاز شد/, 'Night $1 has begun')) : message;
   let caption = document.getElementById('narratorCaption');
   if (!caption){
     caption = document.createElement('div');
@@ -768,7 +762,7 @@ function narrateFa(message){
   const wantedVoice = voices.find(v => appLanguage === 'fa' ? /^fa([_-]|$)/i.test(v.lang) : /^en([_-]|$)/i.test(v.lang));
   if (!wantedVoice) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(message);
+  const utterance = new SpeechSynthesisUtterance(spokenMessage);
   utterance.lang = appLanguage === 'fa' ? 'fa-IR' : 'en-US';
   utterance.voice = wantedVoice;
   utterance.rate = 0.92;
