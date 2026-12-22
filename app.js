@@ -195,6 +195,59 @@ function renderBoard(){
  renderGame();
 }
 
+function renderLastMove(){
+ const panel=$("lastMovePanel");if(!panel||game.phase!=="last_move")return;
+ const player=game.players.find(p=>p.id===game.pendingLastMovePlayerId);
+ if(!player){panel.innerHTML='<p class="muted">'+(lang==="fa"?"بازیکن در انتظار کارت پیدا نشد.":"Pending player not found.")+'</p>';return}
+ if(!game.lastMoveCardId){
+  const remaining=game.lastMoveDeckRemaining||[];
+  panel.innerHTML='<p class="eyebrow">'+(lang==="fa"?"آخرین حرکت":"LAST MOVE")+'</p><h3>'+esc(player.name)+'</h3><p class="muted">'+(lang==="fa"?"یک کارت پشت‌ورو انتخاب کن؛ کارت به‌صورت تصادفی از بستهٔ باقی‌مانده آشکار می‌شود.":"Pick a face-down card; one remaining card will be revealed at random.")+'</p><div class="last-move-deck">'+Array.from({length:remaining.length},(_,i)=>'<button type="button" class="last-move-back" data-draw-lastmove="1" aria-label="'+(lang==="fa"?"انتخاب کارت ":"Choose card ")+(i+1)+'"><span>✦</span><small>'+String(i+1).padStart(2,"0")+'</small></button>').join("")+'</div>';
+  if(!remaining.length)panel.innerHTML+='<p class="muted">'+(lang==="fa"?"کارتی باقی نمانده است.":"No cards remain.")+'</p><button class="btn primary" data-finish-lastmove="1">'+(lang==="fa"?"ادامه بازی":"Continue")+'</button>';
+  return;
+ }
+ const card=window.MiniMafiaEngine.LAST_MOVE_CARDS.find(item=>item.id===game.lastMoveCardId);
+ if(!card){panel.innerHTML='<p>Unknown card</p>';return}
+ const fa=lang==="fa",title=fa?card.fa:card.en,description=fa?card.faDescription:card.enDescription;
+ const targets=game.players.filter(p=>p.alive&&p.id!==player.id);
+ const options=targets.map(p=>'<option value="'+esc(p.id)+'">'+p.seat+". "+esc(p.name)+'</option>').join("");
+ let action="";
+ if(card.id==="silence_sheep"){
+  action='<label class="field"><span>'+(fa?"بازیکن اول":"First player")+'</span><select id="lastMoveTarget1"><option value="">'+(fa?"انتخاب":"Select")+'</option>'+options+'</select></label><label class="field"><span>'+(fa?"بازیکن دوم":"Second player")+'</span><select id="lastMoveTarget2"><option value="">'+(fa?"انتخاب":"Select")+'</option>'+options+'</select></label>';
+ }else if(card.id==="handcuff"||card.id==="face_change"){
+  action='<label class="field"><span>'+(fa?"بازیکن هدف":"Target player")+'</span><select id="lastMoveTarget"><option value="">'+(fa?"انتخاب":"Select")+'</option>'+options+'</select></label>';
+ }else if(card.id==="beautiful_mind"){
+  const roles=[...new Map(game.players.filter(p=>p.role&&p.role.id).map(p=>[p.role.id,p.role])).values()];
+  action='<label class="field"><span>'+(fa?"بازیکن هدف":"Target player")+'</span><select id="lastMoveTarget"><option value="">'+(fa?"انتخاب":"Select")+'</option>'+options+'</select></label><label class="field"><span>'+(fa?"حدس نقش":"Role guess")+'</span><select id="lastMoveRole"><option value="">'+(fa?"انتخاب نقش":"Select role")+'</option>'+roles.map(role=>'<option value="'+esc(role.id)+'">'+esc(role.name||role.id)+'</option>').join("")+'</select></label>';
+ }
+ panel.innerHTML='<p class="eyebrow">'+(fa?"کارت آشکارشده":"REVEALED CARD")+'</p><div class="last-move-card"><span class="card-symbol">✦</span><h3>'+esc(title)+'</h3><p>'+esc(description)+'</p></div>'+action+'<button type="button" class="btn primary" data-apply-lastmove="1">'+(fa?"اجرای کارت و ادامه بازی ←":"Apply card and continue →")+'</button>';
+}
+function applyLastMove(action){
+ const playerId=game.pendingLastMovePlayerId,cardId=game.lastMoveCardId;
+ const result=window.MiniMafiaEngine.resolveLastMove(game.players,{playerId,cardId,...action},{nextRound:game.round+1});
+ if(!result.ok){toast(result.error);return}
+ snapshot();game.players=result.players;game.lastMoveResolved=true;
+ game.lastMoveHistory=Array.isArray(game.lastMoveHistory)?game.lastMoveHistory:[];
+ const targetIds=action.targetIds||[action.targetId].filter(Boolean);
+ game.lastMoveHistory.push({round:game.round,playerId,cardId,targetIds,guessedRoleId:action.guessedRoleId||null,success:result.success});
+ const names=id=>game.players.find(p=>p.id===id)?.name||id;
+ result.events.forEach(event=>{
+  if(event.type==="identity_revealed"){
+   const exited=game.players.find(p=>p.id===event.playerId);
+   log(lang==="fa"?"نقش "+names(event.playerId)+" آشکار شد: "+(exited?.role?.name||"—"):"Identity revealed for "+names(event.playerId)+": "+(exited?.role?.name||"—"));
+  }else if(event.type==="silenced")log(lang==="fa"?"وضعیت سکوت روز بعد برای "+event.targetIds.map(names).join(" و ")+" ثبت شد.":"Next-day silence marked for "+event.targetIds.map(names).join(" and "));
+  else if(event.type==="handcuffed")log(lang==="fa"?"توانایی شب بعد "+names(event.targetId)+" مسدود شد.":"Next-night ability blocked for "+names(event.targetId));
+  else if(event.type==="face_changed")log(lang==="fa"?"نقش "+names(event.playerId)+" و "+names(event.targetId)+" جابه‌جا شد.":"Roles swapped between "+names(event.playerId)+" and "+names(event.targetId));
+  else if(event.type==="returned")log(lang==="fa"?"حدس درست بود؛ "+names(event.playerId)+" به بازی بازگشت.":"Correct guess: "+names(event.playerId)+" returned to the game.");
+  else if(event.type==="guess_missed")log(lang==="fa"?"حدس ذهن زیبا درست نبود؛ بازیکن خارج‌شده باقی ماند.":"Beautiful Mind guess was incorrect; the player remains eliminated.");
+ });
+ const transition=window.MiniMafiaEngine.transitionPhase(game,"night");
+ if(!transition.ok){toast(transition.error);return}
+ game=transition.state;
+ const winner=checkWinner();
+ if(winner){game.winner=winner;showWinner();return}
+ log(lang==="fa"?"شب بعد آغاز شد.":"The next night begins.");
+ save();renderBoard();
+}
 function renderDayActions(){
  const panel=$("dayActionsPanel");if(!panel)return;
  if(game.phase==="nomination"){
@@ -233,7 +286,36 @@ function renderVotes(){
 }
 
 function renderGame(){if(!game)return;renderStatus();renderLog();$("phaseLabel").textContent=tr(game.phase==="reveal"?"privateReveal":game.phase);$("roundLabel").textContent=(game.phase==="night"?tr("night"):tr("day"))+" "+game.round}
-function eliminate(index,reason,skipSnapshot=false){if(index===null||index===undefined)return;const p=game.players[index];if(!p||!p.alive)return;if(!skipSnapshot)snapshot();if(reason==="vote"||reason==="revote-tie")game.dayResultResolved=true;if(p.role.team==="mafia")game.mafiaPreviouslyEliminated=true;p.alive=false;p.eliminatedRound=game.round;p.eliminationPhase=reason==="night"?"night":"day";p.vote=null;game.players.forEach(x=>{if(x.vote===index)x.vote=null});log(p.name+" "+tr("eliminated")+" ("+reason+")");const win=checkWinner();if(win){game.winner=win;showWinner()}else{save();renderBoard()}}
+function eliminate(index,reason,skipSnapshot=false){
+ if(index===null||index===undefined)return;
+ const player=game.players[index];
+ if(!player||!player.alive)return;
+ if(!skipSnapshot)snapshot();
+ if(reason==="vote"||reason==="revote-tie"){
+  game.dayResultResolved=true;
+  if(game.scenario==="godfather"&&Array.isArray(game.lastMoveDeckRemaining)&&game.lastMoveDeckRemaining.length){
+   player.alive=false;player.eliminatedRound=game.round;player.eliminationPhase="day";player.eliminationSource=reason;player.vote=null;
+   if(player.role.team==="mafia")game.mafiaPreviouslyEliminated=true;
+   game.pendingLastMovePlayerId=player.id;game.lastMoveCardId=null;game.lastMoveResolved=false;
+   const transition=window.MiniMafiaEngine.transitionPhase(game,"last_move");
+   if(!transition.ok){
+    player.alive=true;delete player.eliminatedRound;delete player.eliminationPhase;delete player.eliminationSource;
+    game.pendingLastMovePlayerId=null;game.lastMoveResolved=false;toast(transition.error);return;
+   }
+   game=transition.state;
+   game.players.forEach(p=>{if(p.vote===index)p.vote=null});
+   log(player.name+(lang==="fa"?" با رأی خارج شد؛ کارت حرکت آخر در انتظار انتخاب است.":" was voted out; a last-move card is pending."));
+   save();renderBoard();return;
+  }
+ }
+ if(player.role.team==="mafia")game.mafiaPreviouslyEliminated=true;
+ player.alive=false;player.eliminatedRound=game.round;player.eliminationPhase=reason==="night"?"night":"day";player.eliminationSource=reason;player.vote=null;
+ game.players.forEach(p=>{if(p.vote===index)p.vote=null});
+ log(player.name+" "+tr("eliminated")+" ("+reason+")");
+ const winner=checkWinner();
+ if(winner){game.winner=winner;showWinner()}else{save();renderBoard()}
+}
+
 function checkWinner(){
  if(game.scenario==="zodiac"&&window.MiniMafiaEngine){
   const winner=window.MiniMafiaEngine.evaluateZodiacWinner(game.players,game.zodiacChaosChoice);
@@ -402,6 +484,43 @@ $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.tar
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
 $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{const v=$("nightTarget").value;if(v!=="")eliminate(Number(v),"night");else toast(tr("noElimination"))});$("nightActionsPanel").addEventListener("click",e=>{if(e.target.id==="resolveNightBtn")resolveNightActions()});$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
+$("lastMovePanel").addEventListener("click",e=>{
+ const button=e.target.closest("[data-draw-lastmove],[data-apply-lastmove],[data-finish-lastmove]");
+ if(!button)return;
+ if(button.dataset.drawLastmove!==undefined){
+  if(game.lastMoveCardId)return;
+  const draw=window.MiniMafiaEngine.drawLastMoveCard(game.lastMoveDeckRemaining,secureRandomIndex(game.lastMoveDeckRemaining.length));
+  if(!draw.ok){toast(draw.error);return}
+  snapshot();game.lastMoveCardId=draw.cardId;game.lastMoveDeckRemaining=draw.remaining;
+  log(lang==="fa"?"یک کارت حرکت آخر آشکار شد.":"A last-move card was revealed.");save();renderBoard();return;
+ }
+ if(button.dataset.applyLastmove!==undefined){
+  const cardId=game.lastMoveCardId;let action={};
+  if(cardId==="silence_sheep"){
+   action.targetIds=[$("lastMoveTarget1").value,$("lastMoveTarget2").value].filter(Boolean);
+   if(action.targetIds.length!==2||new Set(action.targetIds).size!==2){toast(lang==="fa"?"دو بازیکن متفاوت انتخاب کن.":"Choose two different players.");return}
+  }else if(["handcuff","face_change","beautiful_mind"].includes(cardId)){
+   action.targetId=$("lastMoveTarget").value;
+   if(!action.targetId){toast(lang==="fa"?"بازیکن هدف را انتخاب کن.":"Choose a target player.");return}
+   if(cardId==="beautiful_mind"){
+    action.guessedRoleId=$("lastMoveRole").value;
+    if(!action.guessedRoleId){toast(lang==="fa"?"نقش موردنظر را حدس بزن.":"Choose a role guess.");return}
+   }
+  }
+  applyLastMove(action);return;
+ }
+ if(button.dataset.finishLastmove!==undefined){
+  const player=game.players.find(p=>p.id===game.pendingLastMovePlayerId);
+  if(!player||player.alive){toast(lang==="fa"?"وضعیت بازیکن برای ادامه معتبر نیست.":"Pending player state is invalid.");return}
+  snapshot();game.lastMoveResolved=true;
+  game.lastMoveHistory.push({round:game.round,playerId:player.id,cardId:null,targetIds:[],success:false});
+  const transition=window.MiniMafiaEngine.transitionPhase(game,"night");
+  if(!transition.ok){toast(transition.error);return}
+  game=transition.state;const winner=checkWinner();
+  if(winner){game.winner=winner;showWinner();return}
+  save();renderBoard();
+ }
+});
 $("dayActionsPanel").addEventListener("click",e=>{
  if(e.target.id==="addNomination"){
   const id=$("nominationSelect").value,player=game.players.find(p=>p.id===id&&p.alive);
