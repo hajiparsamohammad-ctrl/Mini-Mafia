@@ -17,7 +17,8 @@ test("Godfather deck scales by adding or removing only simple citizens", () => {
   assert.equal(engine.buildDeck("godfather", 11).length, 11);
   assert.equal(engine.buildDeck("godfather", 14).length, 14);
   assert.equal(engine.buildDeck("godfather", 10), null);
-  assert.equal(engine.buildDeck("godfather", 36), null);
+  assert.equal(engine.buildDeck("godfather", 59).length, 59);
+  assert.equal(engine.buildDeck("godfather", 60), null);
 });
 
 test("night order places Nostradamus only on the introduction night", () => {
@@ -187,13 +188,15 @@ test("Constantine may revive a previous day elimination but not a revealed or sl
 });
 
 
-test("Zodiac deck is a three-faction 10-to-15 player draft", () => {
+test("Zodiac deck supports 10-to-59 players", () => {
   const deck = engine.buildDeck("zodiac", 10);
   assert.equal(deck.length, 10);
   assert.equal(deck.filter(role => role.team === "mafia").length, 3);
   assert.equal(deck.filter(role => role.team === "independent").length, 1);
   assert.equal(engine.buildDeck("zodiac", 9), null);
-  assert.equal(engine.buildDeck("zodiac", 16), null);
+  assert.equal(engine.buildDeck("zodiac", 16).length, 16);
+  assert.equal(engine.buildDeck("zodiac", 59).length, 59);
+  assert.equal(engine.buildDeck("zodiac", 60), null);
 });
 
 test("Zodiac wins when both other factions are eliminated", () => {
