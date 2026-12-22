@@ -285,7 +285,7 @@ function renderVotes(){
  $("finishWithoutElimination").classList.toggle("hidden",finished);
 }
 
-function renderGame(){if(!game)return;renderStatus();renderLog();$("phaseLabel").textContent=tr(game.phase==="reveal"?"privateReveal":game.phase);$("roundLabel").textContent=(game.phase==="night"?tr("night"):tr("day"))+" "+game.round}
+function renderGame(){if(!game)return;renderStatus();renderLog();$("phaseLabel").textContent=game.phase==="last_move"?(lang==="fa"?"کارت حرکت آخر":"Last move"):tr(game.phase==="reveal"?"privateReveal":game.phase);$("roundLabel").textContent=(game.phase==="night"?tr("night"):tr("day"))+" "+game.round}
 function eliminate(index,reason,skipSnapshot=false){
  if(index===null||index===undefined)return;
  const player=game.players[index];

@@ -59,3 +59,27 @@ test("clear removes both generations of the save slots", () => {
   assert.equal(persistence.clear(), true);
   assert.equal(persistence.load(), null);
 });
+
+test("last-move phase can be saved and restored without losing the pending player or deck", () => {
+  const game = {
+    scenario: "godfather", phase: "last_move", round: 2, revealIndex: 0,
+    winner: null, pendingLastMovePlayerId: "p1", lastMoveCardId: null,
+    lastMoveResolved: false, lastMoveDeckRemaining: ["handcuff", "face_change"],
+    log: [{ round: 2, phase: "last_move", message: "Last move pending" }],
+    players: Array.from({ length: 11 }, (_, i) => ({
+      id: "p" + (i + 1), name: "Player " + (i + 1), seat: i + 1,
+      role: { name: i === 0 ? "Citizen" : "Role " + i, team: i < 2 ? "mafia" : "town" },
+      alive: i !== 0, vote: null, abilityUses: {}
+    }))
+  };
+  const payload = {
+    game, undoStack: [],
+    timer: { remainingMs: 180000, running: false, deadlineAt: null }
+  };
+  assert.equal(persistence.validatePayload(payload).ok, true);
+  assert.equal(persistence.save(payload).ok, true);
+  const loaded = persistence.load();
+  assert.equal(loaded.payload.game.phase, "last_move");
+  assert.equal(loaded.payload.game.pendingLastMovePlayerId, "p1");
+  assert.deepEqual(loaded.payload.game.lastMoveDeckRemaining, ["handcuff", "face_change"]);
+});
