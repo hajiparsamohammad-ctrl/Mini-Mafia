@@ -571,6 +571,7 @@ let game = {
     preventMafiaSelfTarget: true, // toggle: OFF lets Mafia target themselves as a decoy
     mafiaWinsOnCivilianLoss: true, // strict mode: one wrongly-voted-out Civilian ends the game for Mafia
   },
+  scenario: 'classic',
   numPlayers: 6,
   numMafia: 1,
   doctorEnabled: true,
@@ -690,11 +691,13 @@ const I18N_EN_FA = [
   ['Voting','رأی‌گیری'],
   ['Start Game','شروع بازی'],
   ['How to Play','راهنمای بازی'],
-  ['Trust no one','به هیچ‌کس اعتماد نکن']
+  ['Trust no one','به هیچ‌کس اعتماد نکن'],
+  ['Scenario','سناریو'],['Classic','کلاسیک'],['Godfather','پدرخوانده'],['Zodiac','زودیاک'],['Number of Players','تعداد بازیکنان'],['Number of Mafia','تعداد مافیا'],['Doctor Role','نقش پزشک'],['Enable Doctor','فعال‌سازی پزشک'],['Enter Player Names','وارد کردن نام بازیکنان'],['Tap each field and type a name, then continue.','نام هر بازیکن را وارد کنید و ادامه دهید.'],['Role Assignment','تخصیص نقش‌ها'],['Your Role','نقش شما'],['Night Has Begun','شب آغاز شد'],['Everyone close your eyes. Pass the phone only when it\'s your turn.','همه چشم‌ها را ببندند؛ فقط هنگام نوبت گوشی را منتقل کنید.'],['Day ','روز '],['Discuss','گفت‌وگو'],['Start Voting','شروع رأی‌گیری'],['Group Vote','رأی‌گیری گروهی'],['Confirm Vote','تأیید رأی'],['Vote Result','نتیجه رأی‌گیری'],['No Elimination','بدون حذف'],['Final Reveal','نمایش نهایی'],['The Truth Revealed','حقیقت آشکار شد'],['Settings','تنظیمات'],['House Rules','قوانین بازی'],['Discussion Timer','زمان گفت‌وگو'],['Voting Timer','زمان رأی‌گیری'],['Save','ذخیره'],['Mafia Wins','پیروزی مافیا'],['Civilians Win','پیروزی شهروندان'],['Mafia','مافیا'],['Doctor','پزشک'],['Civilian','شهروند'],['Godfather','پدرخوانده'],['Matador','ماتادور'],['Saul Goodman','ساول گودمن'],['Dr. Watson','دکتر واتسون'],['Leon','لئون'],['Homeshahr Kane','همشهری کین'],['Constantine','کنستانتین'],['Nostradamus','نوستراداموس'],['Magician','شعبده‌باز'],['Bomber','بمب‌گذار'],['Professional','حرفه‌ای'],['Detective','کارآگاه'],['Guard','محافظ'],['Ocean','اوشن'],['Gunner','تفنگدار'],['Alive','زنده'],['Eliminated','حذف‌شده']
 ];
 
 function translateMarkup(markup){
-  for (const pair of I18N_EN_FA) {
+  const pairs=I18N_EN_FA.filter(Array.isArray).slice().sort((a,b)=>Math.max(b[0].length,b[1].length)-Math.max(a[0].length,a[1].length));
+  for (const pair of pairs) {
     const [en, fa] = Array.isArray(pair) ? pair : [null, null];
     if (!en) continue;
     markup = appLanguage === 'fa'
@@ -818,7 +821,8 @@ function goToSetup(){
 }
 
 function clampSetup(){
-  game.numPlayers = Math.min(24, Math.max(4, game.numPlayers));
+  const minimum=SCENARIO_META[game.scenario]?.minPlayers||4;
+  game.numPlayers=Math.min(24,Math.max(minimum,game.numPlayers));
   const maxMafia = game.doctorEnabled
     ? Math.max(1, game.numPlayers - 2)
     : Math.max(1, game.numPlayers - 1);
@@ -830,6 +834,45 @@ function civilianCount(){
   return Math.max(0, game.numPlayers - reserved);
 }
 
+
+const SCENARIO_META = {
+  classic: { label: 'Classic', minPlayers: 4, description: 'Mafia, Doctor and Citizens.' },
+  godfather: { label: 'Godfather', minPlayers: 11, description: 'Godfather, Matador, Saul Goodman, Dr. Watson, Leon, Homeshahr Kane, Constantine and Nostradamus.' },
+  zodiac: { label: 'Zodiac', minPlayers: 10, description: 'Godfather, Magician, Bomber, Zodiac, Doctor, Professional, Detective, Guard, Ocean and Gunner.' }
+};
+const ROLE_META = {
+  mafia:{icon:'🔴',label:'Mafia',desc:'A basic member of the Mafia team.',team:'mafia',action:'mafia'},
+  doctor:{icon:'💚',label:'Doctor',desc:'Protect one living player each night.',team:'town',action:'protect'},
+  civilian:{icon:'🔵',label:'Civilian',desc:'No special ability. Use discussion and voting.',team:'town',action:'none'},
+  godfather:{icon:'👑',label:'Godfather',desc:'Leader of the Mafia team.',team:'mafia',action:'mafia'},
+  matador:{icon:'🎭',label:'Matador',desc:'Mafia role with a night ability.',team:'mafia',action:'block'},
+  saul:{icon:'⚖️',label:'Saul Goodman',desc:'Mafia role with a once-per-game special ability.',team:'mafia',action:'manual'},
+  watson:{icon:'💚',label:'Dr. Watson',desc:'Protects one player each night; self-protection is limited.',team:'town',action:'protect'},
+  leon:{icon:'🕵️',label:'Leon',desc:'Special town role; advanced ability is moderator-assisted.',team:'town',action:'manual'},
+  kane:{icon:'📰',label:'Homeshahr Kane',desc:'Town investigative role.',team:'town',action:'investigate'},
+  constantine:{icon:'🕯️',label:'Constantine',desc:'Town role with a once-per-game return ability.',team:'town',action:'manual'},
+  nostradamus:{icon:'🔮',label:'Nostradamus',desc:'Independent role that chooses a side under the Godfather ruleset.',team:'independent',action:'manual'},
+  magician:{icon:'✨',label:'Magician',desc:'Mafia role that can block a night ability.',team:'mafia',action:'block'},
+  bomber:{icon:'💠',label:'Bomber',desc:'Mafia special role; advanced ability is moderator-assisted.',team:'mafia',action:'manual'},
+  zodiac:{icon:'☄️',label:'Zodiac',desc:'Independent role that acts on even-numbered nights.',team:'independent',action:'zodiac'},
+  professional:{icon:'🎯',label:'Professional',desc:'Town special role; advanced ability is moderator-assisted.',team:'town',action:'manual'},
+  detective:{icon:'🔎',label:'Detective',desc:'Investigates one player’s team.',team:'town',action:'investigate'},
+  guard:{icon:'🛡️',label:'Guard',desc:'Passive town protection role.',team:'town',action:'none'},
+  ocean:{icon:'🌊',label:'Ocean',desc:'Town role with a private alliance ability.',team:'town',action:'manual'},
+  gunner:{icon:'🎟️',label:'Gunner',desc:'Town special role; advanced ability is moderator-assisted.',team:'town',action:'manual'}
+};
+function isMafiaRole(role){ return ROLE_META[role]?.team === 'mafia'; }
+function scenarioRoleDeck(scenario){
+  if(scenario==='godfather') return ['godfather','matador','saul','watson','leon','kane','constantine','nostradamus','civilian','civilian','civilian'];
+  if(scenario==='zodiac') return ['godfather','magician','bomber','zodiac','doctor','professional','detective','guard','ocean','gunner','civilian'];
+  return null;
+}
+function setScenario(value){
+  game.scenario=value;
+  game.numPlayers=Math.max(game.numPlayers,SCENARIO_META[value].minPlayers);
+  renderSetup();
+}
+
 function renderSetup(){
   clampSetup();
   const civ = civilianCount();
@@ -838,6 +881,15 @@ function renderSetup(){
     <div class="eyebrow">Step 1</div>
     <h2 class="screen-title">Game Setup</h2>
 
+    <div class="field-block" style="margin-top:20px;">
+      <span class="field-label">Scenario</span>
+      <select class="timer-select" style="width:100%;margin-top:8px;" onchange="setScenario(this.value)">
+        <option value="classic" ${game.scenario==='classic'?'selected':''}>Classic</option>
+        <option value="godfather" ${game.scenario==='godfather'?'selected':''}>Godfather · پدرخوانده</option>
+        <option value="zodiac" ${game.scenario==='zodiac'?'selected':''}>Zodiac · زودیاک</option>
+      </select>
+      <p class="screen-sub">${SCENARIO_META[game.scenario].description}</p>
+    </div>
     <div class="field-block" style="margin-top:20px;">
       <span class="field-label">Number of Players</span>
       <div class="stepper">
@@ -943,17 +995,26 @@ function confirmNames(){
    SCREEN 4 — ROLE ASSIGNMENT (shuffle transition)
    ========================================================================= */
 function assignRoles(){
-  const roles = [];
-  for (let i = 0; i < game.numMafia; i++) roles.push('mafia');
-  if (game.doctorEnabled) roles.push('doctor');
-  while (roles.length < game.numPlayers) roles.push('civilian');
+  let roles=scenarioRoleDeck(game.scenario);
+  if(roles){
+    roles=roles.slice();
+    while(roles.length<game.numPlayers) roles.push('civilian');
+    roles=roles.slice(0,game.numPlayers);
+  } else {
+    roles=[];
+    for(let i=0;i<game.numMafia;i++) roles.push('mafia');
+    if(game.doctorEnabled) roles.push('doctor');
+    while(roles.length<game.numPlayers) roles.push('civilian');
+  }
   shuffle(roles);
 
   game.players.forEach((p, i) => {
     p.role = roles[i];
     p.alive = true;
     p.skipUsed = false;        // one-time "skip attack" / "decline to save" per game
-    p.selfTargetUsed = false;  // one-time Mafia self-attack per game
+    p.selfTargetUsed = false;
+    p.vestUsed = false;
+    p.abilityUsed = false;
   });
   game.round = 1;
   game.night.previousDoctorSave = null;
@@ -1021,12 +1082,6 @@ function nextRoleReveal(){
   const id = game.order[game.orderIndex];
   showPassPhone(id, () => showRoleCard(id), 'Confirm it\'s your turn, then reveal your role');
 }
-
-const ROLE_META = {
-  mafia:    { icon: '🔴', label: 'Mafia',    desc: 'Each night, secretly choose a player to attack. Work with any other Mafia — but don\'t get caught.' },
-  doctor:   { icon: '💚', label: 'Doctor',   desc: 'Each night, secretly choose a player to protect. You may save yourself.' },
-  civilian: { icon: '🔵', label: 'Civilian', desc: 'You have no special power. Use the day to observe, question, and vote wisely.' },
-};
 
 function showRoleCard(id){
   const p = playerById(id);
