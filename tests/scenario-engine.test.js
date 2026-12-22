@@ -26,7 +26,7 @@ test("night order places Nostradamus only on the introduction night", () => {
   const laterNight = engine.getNightOrder("godfather", 2);
   assert.equal(firstNight[0].id, "nostradamus_intro");
   assert.equal(laterNight.some(step => step.id === "nostradamus_intro"), false);
-  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "citizen_kane", "constantine"]);
+  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "leon", "citizen_kane", "constantine"]);
 });
 
 test("faction counting distinguishes the independent role", () => {

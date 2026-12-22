@@ -24,6 +24,7 @@
       { order: 0, id: "nostradamus_intro", label: "نوستراداموس", firstNightOnly: true, roleIds: ["nostradamus"] },
       { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["godfather", "saul", "matador"], note: "انتخاب تیمیِ شات، حس ششم یا خرید ساول در هر شب فقط یکی است." },
       { order: 20, id: "doctor_watson", label: "دکتر واتسون", roleIds: ["doctor_watson"] },
+      { order: 30, id: "leon", label: "لئون حرفه‌ای", roleIds: ["leon"] },
       { order: 40, id: "citizen_kane", label: "همشهری کین", roleIds: ["citizen_kane"] },
       { order: 50, id: "constantine", label: "کنستانتین", roleIds: ["constantine"] }
     ],
