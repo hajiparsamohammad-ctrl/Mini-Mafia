@@ -290,7 +290,7 @@ function renderBoard(){
  if(isNight&&hasAutomatedNight&&game.nightMode!=="manual"&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
  if(isNight&&isCustomNight&&game.nightMode!=="manual"&&!game.nightResolved)maybeStartCustomNightNarration();
  if(isNight&&game.scenario==="zodiac")maybeAnnounceZodiacManualNight();
- renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
+ renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();renderNightReport();
  if(game.phase==="voting")renderVotes();
  if(customScheduleChanged)save();
  renderGame();
@@ -811,7 +811,32 @@ function renderNightActions(){
   refreshMafiaTargets();
  }
 }
-function resolveNightActions(){
+function buildPublicNightReport(events,players,round){
+ const name=id=>players.find(player=>player.id===id)?.name||id;
+ return {round,deaths:events.filter(event=>event.type==="eliminated").map(event=>name(event.targetId)),saved:events.filter(event=>event.type==="saved").map(event=>name(event.targetId)),revived:events.filter(event=>event.type==="revived").map(event=>name(event.targetId))};
+}
+function renderNightReport(){
+ let panel=$("nightReportPanel");
+ if(!panel){const anchor=$("nightActionsPanel");if(!anchor?.parentNode)return;panel=document.createElement("section");panel.id="nightReportPanel";panel.className="night-report-panel hidden";anchor.insertAdjacentElement("afterend",panel);}
+ const report=game?.lastNightReport;
+ if(!report||!["discussion","nomination","defense","voting"].includes(game.phase)||report.round!==game.round){panel.classList.add("hidden");return;}
+ panel.classList.remove("hidden");
+ const lines=[];
+ if(report.deaths.length)lines.push('<li class="report-death"><b>☠</b><span>'+(lang==="fa"?"خارج‌شده از بازی: ":"Eliminated: ")+report.deaths.map(esc).join("، ")+'</span></li>');
+ else lines.push('<li><b>✧</b><span>'+(lang==="fa"?"امشب کسی از بازی خارج نشد.":"No player was eliminated tonight.")+'</span></li>');
+ if(report.saved.length)lines.push('<li><b>✚</b><span>'+(lang==="fa"?"نجات‌یافته: ":"Saved: ")+report.saved.map(esc).join("، ")+'</span></li>');
+ if(report.revived.length)lines.push('<li><b>↗</b><span>'+(lang==="fa"?"بازگشته به بازی: ":"Returned: ")+report.revived.map(esc).join("، ")+'</span></li>');
+ panel.innerHTML='<div class="night-report-head"><div><p class="eyebrow">'+(lang==="fa"?"گزارش صبحگاهی":"DAYBREAK REPORT")+'</p><h3>'+(lang==="fa"?"اتفاقات شب "+report.round:"Night "+report.round+" results")+'</h3></div><span>☀</span></div><ul>'+lines.join("")+'</ul><p class="night-report-foot">'+(lang==="fa"?"این گزارش فقط رویدادهای عمومی را نمایش می‌دهد؛ استعلام‌های محرمانه برای گرداننده محفوظ می‌مانند.":"This report shows public events only; private investigations remain hidden from players.")+'</p>';
+}
+async function announceDaybreakReport(){
+ const report=game?.lastNightReport;if(!report)return;const parts=[];
+ if(report.deaths.length)parts.push((lang==="fa"?"افراد خارج‌شده از بازی: ":"Players eliminated: ")+report.deaths.join("، "));
+ else parts.push(lang==="fa"?"امشب کسی از بازی خارج نشد.":"No player was eliminated tonight.");
+ if(report.saved.length)parts.push((lang==="fa"?"افراد نجات‌یافته: ":"Players saved: ")+report.saved.join("، "));
+ if(report.revived.length)parts.push((lang==="fa"?"افراد بازگشته به بازی: ":"Players returned: ")+report.revived.join("، "));
+ await announceAndWait((lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند. ":"Day has begun. Everyone may open their eyes. ")+parts.join(". "));
+}
+async function resolveNightActions(){
  if(game.nightResolved)return;
  const value=id=>$(id)?.value||null;
  if(game.scenario==="classic"){
@@ -825,6 +850,7 @@ function resolveNightActions(){
   if(!result.ok){undoStack.pop();toast(result.error);return}
   game.players=result.players;
   game.classicDetectiveReport=result.reports.detective||null;
+  game.lastNightReport=buildPublicNightReport(result.events,game.players,game.round);
   result.events.forEach(ev=>{
    const player=game.players.find(p=>p.id===ev.targetId);
    const name=player?.name||ev.targetId||"";
@@ -841,7 +867,7 @@ function resolveNightActions(){
   game.nightResolved=true;
   const winner=checkWinner();
   if(winner){game.winner=winner;save();showWinner();return}
-  save();renderBoard();announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");toast(lang==="fa"?"اقدامات شب کلاسیک پردازش شد.":"Classic night actions resolved.");return;
+  save();renderBoard();await announceDaybreakReport();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
  }
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
@@ -863,6 +889,7 @@ function resolveNightActions(){
  const before=game.players;
  game.players=result.players;
  game.kanePendingElimination=result.kanePendingElimination;
+ game.lastNightReport=buildPublicNightReport(result.events,game.players,game.round);
  game.previousMatadorTargetId=result.previousMatadorTargetId;
  if(before.some((p,i)=>p.alive&&p.role.team==='mafia'&&!game.players[i].alive))game.mafiaPreviouslyEliminated=true;
  if(result.reports.kane?.publicReveal){const target=game.players.find(p=>p.id===result.reports.kane.targetId);if(target)target.roleRevealed=true;}
@@ -883,8 +910,8 @@ function resolveNightActions(){
  game.nightResolved=true;
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
  save();renderBoard();
- announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");
- toast(lang==='fa'?'اقدامات شب پردازش شد.':'Night actions resolved.');
+ await announceDaybreakReport();
+ toast(lang==='fa'?'گزارش صبحگاهی آماده شد.':'Daybreak report is ready.');
 }
 function changePhase(){
  const current=game.phase;
