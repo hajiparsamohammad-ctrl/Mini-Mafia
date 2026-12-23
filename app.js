@@ -574,7 +574,6 @@ function renderNightFlowUI(){
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
  const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
 }
-function nightFlowIsPaused(){return game?.nightFlow?.status==="paused"}
 function stopNightFlowIfPaused(){
  if(!nightFlowIsPaused())return false;
  nightFlowBusy=false;renderNightFlowUI();return true;
@@ -613,11 +612,13 @@ async function maybeStartNightNarration(){
   game.nightFlow.pendingSleepText=null;save();
  }
  if(!flow.openingAnnounced){
-  flow.openingAnnounced=true;if(step)flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
+  flow.openingAnnounced=true;flow.announcedStepId=null;save();nightFlowBusy=true;renderNightFlowUI();
   await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.");
   if(stopNightFlowIfPaused())return;
-  if(step){await announceAndWait(step.wakeFa);if(stopNightFlowIfPaused())return}
-  else{await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");if(stopNightFlowIfPaused())return}
+  if(step){
+   await announceAndWait(step.wakeFa);if(stopNightFlowIfPaused())return;
+   game.nightFlow.announcedStepId=step.id;save();
+  }else{await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");if(stopNightFlowIfPaused())return}
   nightFlowBusy=false;renderNightFlowUI();
   if(!step&&game?.phase==="night"&&!game.nightResolved){
    game.nightFlow.finalSleepAnnounced=true;save();
@@ -626,9 +627,10 @@ async function maybeStartNightNarration(){
   return;
  }
  if(step&&flow.announcedStepId!==step.id){
-  flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
+  nightFlowBusy=true;renderNightFlowUI();
   await announceAndWait(step.wakeFa);
   if(stopNightFlowIfPaused())return;
+  game.nightFlow.announcedStepId=step.id;save();
   nightFlowBusy=false;renderNightFlowUI();
  }
  if(flow.status==="ready_to_resolve"&&!game.nightResolved){
@@ -657,9 +659,10 @@ async function advanceNightFlow(skip){
  game.nightFlow.pendingSleepText=null;save();
  const next=activeNightFlowStep();
  if(next){
-  game.nightFlow.announcedStepId=next.id;save();renderNightFlowUI();
+  game.nightFlow.announcedStepId=null;save();renderNightFlowUI();
   await announceAndWait(next.wakeFa);
   if(stopNightFlowIfPaused())return;
+  game.nightFlow.announcedStepId=next.id;save();
   nightFlowBusy=false;renderNightFlowUI();
  }else{
   game.nightFlow.finalSleepAnnounced=true;save();
