@@ -3,7 +3,7 @@
   "use strict";
 
   const clone = value => JSON.parse(JSON.stringify(value));
-  const AUTOMATED_SCENARIOS = new Set(["classic", "godfather"]);
+  const AUTOMATED_SCENARIOS = new Set(["classic", "godfather", "zodiac"]);
 
   function aliveRolePlayers(state, roleId) {
     return state.players.filter(player => player.alive && player.role && player.role.id === roleId);
@@ -79,6 +79,43 @@
         "کارآگاه بیدار شود و بازیکنی را برای بررسی انتخاب کند.",
         "The Detective wakes and selects a player to investigate.",
         { sleepFa: "کارآگاه بخوابد.", sleepEn: "The Detective may sleep.", actionKey: "classic_detective" }
+      ));
+    } else if (state.scenario === "zodiac") {
+      const mafia = ["al_capone", "magician", "mafia_member"].flatMap(roleId => active(roleId));
+      if (mafia.length) add(makeStep(
+        "zodiac_mafia_team", "تیم مافیا", "Mafia team", mafia.map(p => p.id),
+        ["zodiac_mafia_team"],
+        "تیم مافیا بیدار شود و اقدام گروهی شب را طبق قوانین زودیاک انجام دهد.",
+        "The Mafia team wakes and performs its shared Zodiac-scenario action.",
+        { sleepFa: "تیم مافیا بخوابد.", sleepEn: "The Mafia team may sleep." }
+      ));
+      const zodiac = active("zodiac");
+      if (zodiac.length) add(makeStep(
+        "zodiac_independent", "زودیاک", "Zodiac", zodiac.map(p => p.id), ["zodiac_independent"],
+        "زودیاک بیدار شود و اقدام شبانهٔ خود را طبق قوانین سناریو انجام دهد.",
+        "Zodiac wakes and performs its night action under the scenario rules.",
+        { sleepFa: "زودیاک بخوابد.", sleepEn: "Zodiac may sleep." }
+      ));
+      const doctor = active("doctor").filter(p => abilityAvailable(p, "protect"));
+      if (doctor.length) add(makeStep(
+        "zodiac_doctor", "پزشک", "Doctor", doctor.map(p => p.id), ["zodiac_doctor"],
+        "پزشک بیدار شود و بازیکن مورد حفاظت را انتخاب کند.",
+        "The Doctor wakes and selects a player to protect.",
+        { sleepFa: "پزشک بخوابد.", sleepEn: "The Doctor may sleep." }
+      ));
+      const detective = active("detective").filter(p => abilityAvailable(p, "investigate"));
+      if (detective.length) add(makeStep(
+        "zodiac_detective", "کارآگاه", "Detective", detective.map(p => p.id), ["zodiac_detective"],
+        "کارآگاه بیدار شود و هدف استعلام را انتخاب کند.",
+        "The Detective wakes and selects a player to investigate.",
+        { sleepFa: "کارآگاه بخوابد.", sleepEn: "The Detective may sleep." }
+      ));
+      const ocean = active("ocean").filter(p => abilityAvailable(p, "form_alliance"));
+      if (ocean.length) add(makeStep(
+        "zodiac_ocean", "اوشن", "Ocean", ocean.map(p => p.id), ["zodiac_ocean"],
+        "اوشن بیدار شود و اقدام آشنایی یا هم‌پیمانی خود را انجام دهد.",
+        "Ocean wakes and performs the alliance or introduction action.",
+        { sleepFa: "اوشن بخوابد.", sleepEn: "Ocean may sleep." }
       ));
     } else {
       const nostradamus = active("nostradamus");
