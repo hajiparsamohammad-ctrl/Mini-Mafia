@@ -566,3 +566,15 @@ body:before{
  .night-flow-actions button{width:100%;min-width:0;padding:10px 9px;font-size:11px}
  .night-flow-actions button:last-child:nth-child(odd){grid-column:1/-1}
 }
+
+
+.narrator-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.narrator-settings .field{display:grid;gap:7px;min-width:0}
+.narrator-settings select{min-height:39px;padding:8px 10px;background:#080e14;color:#eaffff;border:1px solid #31535a;border-radius:9px}
+.narrator-settings input[type=range]{width:100%;accent-color:#63e8dc}
+.narrator-controls .narrator-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.narrator-controls .narrator-buttons button{flex:1 1 115px}
+@media(max-width:600px){
+ .narrator-settings{grid-template-columns:1fr}
+ .narrator-controls .narrator-buttons button{flex:1 1 calc(50% - 8px);min-width:0;padding:9px 7px;font-size:10px}
+}
