@@ -164,3 +164,47 @@ test("Night flow cannot be paused twice or resumed while running", () => {
   assert.equal(scheduler.pauseSession(paused.session).ok, false);
   assert.equal(scheduler.resumeSession(session).ok, false);
 });
+
+const memoryStorage = new Map();
+global.localStorage = {
+  getItem(key) { return memoryStorage.has(key) ? memoryStorage.get(key) : null; },
+  setItem(key, value) { memoryStorage.set(key, String(value)); },
+  removeItem(key) { memoryStorage.delete(key); }
+};
+const persistence = require("../persistence.js");
+
+test("paused night flow survives validated atomic persistence", () => {
+  const state = game("classic", [
+    player("m", "mafia", "secret"),
+    player("d", "doctor", "town"),
+    player("x", "detective", "town"),
+    player("c1", "citizen", "town"),
+    player("c2", "citizen", "town")
+  ]);
+  let session = scheduler.createSession(state);
+  const completed = scheduler.completeStep(session, "classic_mafia", { classicMafiaTarget: "c1" });
+  assert.equal(completed.ok, true);
+  const paused = scheduler.pauseSession(completed.session);
+  assert.equal(paused.ok, true);
+  state.nightFlow = paused.session;
+  assert.deepEqual(persistence.validateGame(state), { ok: true });
+  const result = persistence.save({ game: state, undoStack: [] });
+  assert.equal(result.ok, true);
+  const loaded = persistence.load();
+  assert.equal(loaded.payload.game.nightFlow.status, "paused");
+  assert.equal(loaded.payload.game.nightFlow.currentIndex, 1);
+  assert.deepEqual(loaded.payload.game.nightFlow.actions.classic_mafia, { classicMafiaTarget: "c1" });
+});
+
+test("night flow persistence rejects a stale round snapshot", () => {
+  const state = game("classic", [
+    player("m", "mafia", "secret"),
+    player("d", "doctor", "town"),
+    player("x", "detective", "town"),
+    player("c1", "citizen", "town"),
+    player("c2", "citizen", "town")
+  ]);
+  state.nightFlow = scheduler.createSession(state);
+  const nextRound = { ...state, round: 2 };
+  assert.equal(persistence.validateGame(nextRound).ok, false);
+});
