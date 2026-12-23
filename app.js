@@ -277,7 +277,7 @@ function renderBoard(){
   }
  }
  $("nextPhaseBtn").textContent=isNight?tr("toDay"):game.phase==="discussion"?(lang==="fa"?"شروع نامزدگیری":"Start nominations"):(lang==="fa"?"شروع شب بعد":"Start next night");
- if(isNight)setNarration(tr("nightStart"));
+ if(isNight)setNarration("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.");
  else if(game.phase==="discussion")setNarration(tr("dayStart"));
  else if(game.phase==="nomination")setNarration(lang==="fa"?"نامزدهای خروج روز را مشخص کنید.":"Select the players nominated for elimination.");
  else if(game.phase==="defense")setNarration(lang==="fa"?"بازیکن نامزدشده فرصت دفاع دارد.":"The nominated player has a defense turn.");
@@ -289,6 +289,7 @@ function renderBoard(){
  else if(!isNight)$("nightActionsPanel").innerHTML="";
  if(isNight&&hasAutomatedNight&&game.nightMode!=="manual"&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
  if(isNight&&isCustomNight&&game.nightMode!=="manual"&&!game.nightResolved)maybeStartCustomNightNarration();
+ if(isNight&&game.scenario==="zodiac")maybeAnnounceZodiacManualNight();
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
  if(game.phase==="voting")renderVotes();
  if(customScheduleChanged)save();
@@ -555,7 +556,7 @@ function renderNightFlowUI(){
  let nav=$("nightFlowNav");if(!nav){nav=document.createElement("section");nav.id="nightFlowNav";nav.className="night-flow-nav";nav.setAttribute("aria-live","polite");panel.append(nav)}
  const flow=game.nightFlow,step=activeNightFlowStep(),total=flow.steps.length,done=flow.currentIndex;
  panel.querySelectorAll("[data-night-step]").forEach(card=>{card.hidden=!step||!step.cardIds.includes(card.dataset.nightStep)});
- const resolveButton=$("resolveNightBtn");if(resolveButton)resolveButton.classList.toggle("hidden",!!step||flow.status==="paused");
+ const resolveButton=$("resolveNightBtn");if(resolveButton){resolveButton.classList.toggle("hidden",!!step||flow.status==="paused");resolveButton.disabled=nightFlowBusy;}
  if(step){
   setNarration(lang==="fa"?step.wakeFa:step.wakeEn);
   const title=lang==="fa"?step.labelFa:step.labelEn,note=lang==="fa"?step.noteFa:step.noteEn,paused=flow.status==="paused";
@@ -567,7 +568,7 @@ function renderNightFlowUI(){
   if(nightFlowBusy)nav.querySelectorAll("button").forEach(button=>button.disabled=true);
  }else if(flow.status==="ready_to_resolve"){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"همهٔ نقش‌ها فراخوانی شدند.":"All scheduled roles have been called.")+'</strong><p>'+(lang==="fa"?"نتیجهٔ شب در حال جمع‌بندی است.":"Night results are ready to be resolved.")+'</p></div>';
-  if(resolveButton)resolveButton.classList.remove("hidden");
+  if(resolveButton){resolveButton.classList.remove("hidden");resolveButton.disabled=nightFlowBusy;}
  }else if(flow.status==="resolved"){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
@@ -652,7 +653,7 @@ async function maybeStartCustomNightNarration(){
  if(game.customNightFlow.round!==game.round)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(!game.customNightFlow.openingAnnounced){
   game.customNightFlow.openingAnnounced=true;if(pending)game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
-  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.");
+  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند. توانایی‌های سناریوی اختصاصی در این نسخه باید توسط گرداننده اجرا شوند.");
   if(pending)await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
   customNightVoiceBusy=false;return;
  }
@@ -670,6 +671,11 @@ async function maybeStartCustomNightNarration(){
   await announceAndWait("تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.");
   customNightVoiceBusy=false;
  }
+}
+async function maybeAnnounceZodiacManualNight(){
+ if(!game||game.phase!=="night"||game.scenario!=="zodiac"||game.nightMode==="manual"||game.zodiacNightNoticeRound===game.round)return;
+ game.zodiacNightNoticeRound=game.round;save();
+ await announceAndWait("شب فرا رسیده است. عملیات اختصاصی نقش‌های زودیاک در این نسخه خودکار اجرا نمی‌شود و باید طبق قوانین سناریو توسط گرداننده مدیریت شود.");
 }
 function renderNightActions(){
  const alive=game.players.filter(p=>p.alive), dead=game.players.filter(p=>!p.alive);
@@ -837,6 +843,8 @@ function changePhase(){
   }
  }
  save();renderBoard();
+ if(target==="discussion")announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.");
+ else if(target==="nomination")announce("مرحلهٔ نامزدگیری آغاز شد. گرداننده نامزدهای خروج را ثبت کند.");
 }
 
 function countVotes(){
@@ -848,11 +856,11 @@ function countVotes(){
  const out=$("voteResult");
  if(!tally.ok){out.textContent=lang==="fa"?"یک یا چند رأی نامعتبر است؛ رأی‌ها را بررسی کن.":tally.error;return}
  snapshot();game.voteRecords=Object.fromEntries(voteRecords.filter(v=>v.targetId).map(v=>[v.voterId,v.targetId]));
- if(!tally.totalValidVotes){out.textContent=tr("noVotes");save();return}
+ if(!tally.totalValidVotes){out.textContent=tr("noVotes");save();announce("هیچ رأی معتبری ثبت نشد.");return}
  if(tally.leaders.length>1){
   if(game.voteRound!=="revote"){
    game.voteRound="revote";game.revoteCandidates=tally.leaders;game.voteRecords={};log(lang==="fa"?"تساوی در رأی‌گیری؛ رأی‌گیری مجدد میان نامزدهای مساوی.":"Vote tied; a revote will be held among the tied candidates.");
-   save();renderBoard();toast(lang==="fa"?"رأی‌گیری مجدد فقط میان افراد مساوی انجام می‌شود.":"Revote only among tied candidates.");return;
+   save();renderBoard();announce("نتیجهٔ رأی‌گیری مساوی است. رأی‌گیری مجدد میان نامزدهای مساوی آغاز می‌شود.");toast(lang==="fa"?"رأی‌گیری مجدد فقط میان افراد مساوی انجام می‌شود.":"Revote only among tied candidates.");return;
   }
   const options=tally.leaders.map(id=>game.players.find(p=>p.id===id)).filter(Boolean);
   out.innerHTML='<p>'+tr("draw")+'</p><label class="field"><span>'+(lang==="fa"?"تصمیم گرداننده در تساوی دوم":"Moderator tie decision")+'</span><select id="tieDecision"><option value="">'+(lang==="fa"?"انتخاب نامزد خروج":"Select candidate to eliminate")+'</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+p.seat+'. '+esc(p.name)+'</option>').join("")+'</select></label><button id="resolveTie" class="btn quiet">'+(lang==="fa"?"ثبت تصمیم گرداننده":"Confirm moderator decision")+'</button>';
@@ -994,7 +1002,7 @@ $("dayActionsPanel").addEventListener("click",e=>{
  if(e.target.id==="finishNomination"){
   snapshot();const transition=window.MiniMafiaEngine.transitionPhase(game,"defense");
   if(!transition.ok){undoStack.pop();toast(transition.error);return}
-  game=transition.state;game.defenseIndex=0;save();renderBoard();
+  game=transition.state;game.defenseIndex=0;save();renderBoard();announce("مرحلهٔ دفاع آغاز شد. بازیکنان نامزدشده به‌ترتیب دفاع کنند.");
  }
  if(e.target.id==="nextDefense"){
   snapshot();game.defenseIndex=(game.defenseIndex||0)+1;
@@ -1004,6 +1012,7 @@ $("dayActionsPanel").addEventListener("click",e=>{
    game=transition.state;game.voteRound="initial";game.voteRecords={};log(lang==="fa"?"رأی‌گیری نهایی آغاز شد.":"Final voting started.");
   }
   save();renderBoard();
+  if(game.phase==="voting")announce("مرحلهٔ رأی‌گیری آغاز شد. بازیکنان رأی خود را ثبت کنند.");
  }
 });
 $("speakerPanel").addEventListener("click",e=>{if(e.target.closest("#nextSpeakerBtn"))advanceDiscussionSpeaker()});
