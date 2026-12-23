@@ -37,6 +37,17 @@
       }
     }
     if (!Number.isInteger(game.round) || game.round < 1) return { ok: false, error: "Round must be a positive integer." };
+    if (game.nightFlow !== undefined) {
+      if (!root.MiniMafiaNightScheduler) return { ok: false, error: "Night scheduler is unavailable." };
+      const nightValidation = root.MiniMafiaNightScheduler.validateSession(game.nightFlow, game);
+      if (!nightValidation.ok) return { ok: false, error: nightValidation.error };
+      if (game.nightResolved === true && game.nightFlow.status !== "resolved") {
+        return { ok: false, error: "Resolved night and scheduler states do not match." };
+      }
+      if (game.nightResolved !== true && game.nightFlow.status === "resolved") {
+        return { ok: false, error: "Night scheduler resolved before the game night." };
+      }
+    }
     if (!Array.isArray(game.log)) return { ok: false, error: "Event log must be an array." };
 
     const ids = new Set();
