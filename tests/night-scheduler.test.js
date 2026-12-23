@@ -171,7 +171,8 @@ global.localStorage = {
   setItem(key, value) { memoryStorage.set(key, String(value)); },
   removeItem(key) { memoryStorage.delete(key); }
 };
-const persistence = require("../persistence.js");
+require("../persistence.js");
+const persistence = global.MiniMafiaPersistence;
 
 test("paused night flow survives validated atomic persistence", () => {
   const state = game("classic", [
