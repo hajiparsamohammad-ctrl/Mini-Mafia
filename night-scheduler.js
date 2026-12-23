@@ -239,6 +239,7 @@
       return { ok: false, error: "این مرحله نوبت فعال شب نیست." };
     }
     const next = clone(session);
+    next.timer = null;
     const step = next.steps[next.currentIndex];
     step.status = status;
     step.completedAt = Number.isFinite(now) ? now : Date.now();
