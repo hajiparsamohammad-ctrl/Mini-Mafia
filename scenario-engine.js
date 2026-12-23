@@ -685,6 +685,7 @@
     }
     if ((state.phase === "voting" && targetPhase === "night") || (state.phase === "last_move" && targetPhase === "night")) {
       next.round += 1; next.nightResolved = false;
+      delete next.nightFlow;
       next.classicDetectiveReport = null;
       next.players.forEach(player=>{
         player.vote=null;
