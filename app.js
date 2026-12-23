@@ -677,23 +677,26 @@ async function maybeStartCustomNightNarration(){
  if(!game.customNightFlow)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(game.customNightFlow.round!==game.round)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(!game.customNightFlow.openingAnnounced){
-  game.customNightFlow.openingAnnounced=true;if(pending)game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
+  game.customNightFlow.openingAnnounced=true;game.customNightFlow.announcedActionId=null;save();customNightVoiceBusy=true;
   await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند. توانایی‌های سناریوی اختصاصی در این نسخه باید توسط گرداننده اجرا شوند.");
   if(pending)await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
+  game.customNightFlow.announcedActionId=pending?.id||null;save();
   customNightVoiceBusy=false;return;
  }
  if(pending&&game.customNightFlow.announcedActionId!==pending.id){
   const previous=steps.slice().reverse().find(step=>step.status!=="pending");
-  game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
+  customNightVoiceBusy=true;
   if(previous)await announceAndWait(previous.roleName+" بخوابد.");
   await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
+  game.customNightFlow.announcedActionId=pending.id;save();
   customNightVoiceBusy=false;return;
  }
- if(!pending&&steps.length&&!game.customNightFlow.completedAnnounced){
-  game.customNightFlow.completedAnnounced=true;save();customNightVoiceBusy=true;
+ if(!pending&&!game.customNightFlow.completedAnnounced){
   const last=steps.slice().reverse().find(step=>step.status!=="pending");
+  customNightVoiceBusy=true;
   if(last)await announceAndWait(last.roleName+" بخوابد.");
-  await announceAndWait("تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.");
+  await announceAndWait(steps.length?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"در این سناریو نقش فعالی برای عملیات شبانه تعریف نشده است. گرداننده نتیجهٔ شب را ثبت کند.");
+  game.customNightFlow.completedAnnounced=true;save();
   customNightVoiceBusy=false;
  }
 }
