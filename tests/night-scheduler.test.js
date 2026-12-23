@@ -183,6 +183,7 @@ test("paused night flow survives validated atomic persistence", () => {
     player("c2", "citizen", "town")
   ]);
   state.log = [];
+  state.players.forEach((item, index) => { item.seat = index + 1; });
   let session = scheduler.createSession(state);
   const completed = scheduler.completeStep(session, "classic_mafia", { classicMafiaTarget: "c1" });
   assert.equal(completed.ok, true);
@@ -207,6 +208,7 @@ test("night flow persistence rejects a stale round snapshot", () => {
     player("c2", "citizen", "town")
   ]);
   state.log = [];
+  state.players.forEach((item, index) => { item.seat = index + 1; });
   state.nightFlow = scheduler.createSession(state);
   const nextRound = { ...state, round: 2 };
   assert.equal(persistence.validateGame(nextRound).ok, false);
