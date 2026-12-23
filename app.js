@@ -582,7 +582,7 @@ function clearNightStepInputs(step){
  if(step.id==="mafia_team"&&$("guessRoleField"))$("guessRoleField").classList.add("hidden");
 }
 async function maybeStartNightNarration(){
- if(nightFlowBusy||!game||game.phase!=="night"||game.nightResolved||!game.nightFlow)return;
+ if(nightFlowBusy||!game||game.phase!=="night"||game.nightResolved||!game.nightFlow||game.nightFlow.status==="paused")return;
  const flow=game.nightFlow,step=activeNightFlowStep();
  if(!flow.openingAnnounced){
   flow.openingAnnounced=true;if(step)flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
@@ -606,13 +606,14 @@ async function advanceNightFlow(skip){
  const step=activeNightFlowStep();if(!step)return;
  const data=skip?null:captureNightStepInputs(step);
  if(!skip){const error=validateNightStepInput(step,data);if(error){toast(error);return}}
+ nightFlowBusy=true;renderNightFlowUI();
  snapshot();
  const result=window.MiniMafiaNightScheduler.completeStep(game.nightFlow,step.id,data,skip?"skipped":"confirmed");
- if(!result.ok){undoStack.pop();toast(result.error);return}
+ if(!result.ok){undoStack.pop();nightFlowBusy=false;renderNightFlowUI();toast(result.error);return}
  game.nightFlow=result.session;game.nightFlow.draft=null;
  if(skip)clearNightStepInputs(step);
  log(lang==="fa"?step.labelFa+(skip?" بدون اقدام رد شد.":" عملیات ثبت شد."):(step.labelEn+(skip?" was skipped.":" action recorded.")));
- save();renderNightFlowUI();nightFlowBusy=true;
+ save();renderNightFlowUI();
  await announceAndWait(lang==="fa"?step.sleepFa:step.sleepEn);
  const next=activeNightFlowStep();
  if(next){
@@ -644,6 +645,8 @@ async function maybeStartCustomNightNarration(){
  }
  if(!pending&&steps.length&&!game.customNightFlow.completedAnnounced){
   game.customNightFlow.completedAnnounced=true;save();customNightVoiceBusy=true;
+  const last=steps.slice().reverse().find(step=>step.status!=="pending");
+  if(last)await announceAndWait(lang==="fa"?last.roleName+" بخوابد.":last.roleName+" may sleep.");
   await announceAndWait(lang==="fa"?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"All night roles have been called. The moderator should record the night result.");
   customNightVoiceBusy=false;
  }
@@ -687,7 +690,7 @@ function renderNightActions(){
  if(nostradamus&&game.round===1)html+='<div class="action-card" data-night-step="nostradamus_intro"><h4>نوستراداموس · شب معارفه</h4><p>سه بازیکن را برای بررسی انتخاب کن.</p>'+[1,2,3].map(i=>nightSelect('nostradamusScan'+i,'انتخاب '+i,alive,false,nostradamus.id)).join('')+'</div>';
  if(matador)html+='<div class="action-card" data-night-step="matador"><h4>ماتادور</h4>'+nightSelect('matadorTargetId','هدف مسدودسازی',alive,false,matador.id)+'<p class="fineprint">هدف شب قبل: '+(game.previousMatadorTargetId?(game.players.find(p=>p.id===game.previousMatadorTargetId)?.name||'—'):'—')+'</p></div>';
  if(godfather||saul) {
-  const modes=['<option value="eliminate">شات عادی</option>'];
+  const modes=['<option value="">بدون اقدام تیمی</option>','<option value="eliminate">شات عادی</option>'];
   if(godfather&&!used(godfather,'sixth_sense'))modes.push('<option value="sixth_sense">حس ششم پدرخوانده</option>');
   if(saul&&!used(saul,'recruit_simple_town')&&game.mafiaPreviouslyEliminated)modes.push('<option value="recruit">خرید شهروند ساده توسط ساول</option>');
   html+='<div class="action-card" data-night-step="mafia_team"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive,false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
@@ -725,10 +728,12 @@ function resolveNightActions(){
    else if(ev.type==="invalid")log((lang==="fa"?"اقدام نامعتبر: ":"Invalid action: ")+ev.message);
   });
   if(result.reports.detective)log(lang==="fa"?"گزارش محرمانهٔ کارآگاه آماده شد.":"A private Detective report is ready.");
+  const resolvedFlow=window.MiniMafiaNightScheduler.markResolved(game.nightFlow);
+  if(resolvedFlow.ok)game.nightFlow=resolvedFlow.session;
   game.nightResolved=true;
   const winner=checkWinner();
   if(winner){game.winner=winner;save();showWinner();return}
-  save();renderBoard();toast(lang==="fa"?"اقدامات شب کلاسیک پردازش شد.":"Classic night actions resolved.");return;
+  save();renderBoard();announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");toast(lang==="fa"?"اقدامات شب کلاسیک پردازش شد.":"Classic night actions resolved.");return;
  }
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
@@ -765,9 +770,12 @@ function resolveNightActions(){
  });
  if(result.reports.nostradamus){log(lang==='fa'?'گزارش نوستراداموس: از سه انتخاب، '+result.reports.nostradamus.mafiaCount+' نفر عضو مافیا بودند.':'Nostradamus report: '+result.reports.nostradamus.mafiaCount+' of the three selected players were Mafia.');if(result.reports.nostradamus.forcedAlignment)game.nostradamusAlignment=result.reports.nostradamus.forcedAlignment;}
  if(result.reports.kane)log(lang==='fa'?'گزارش همشهری کین: '+namesById(result.reports.kane.targetId)+' '+(result.reports.kane.result?'عضو مافیاست و صبح افشا می‌شود.':'عضو مافیا نیست.'):'Citizen Kane report: '+namesById(result.reports.kane.targetId)+(result.reports.kane.result?' is Mafia and will be revealed.':' is not Mafia.'));
+ const resolvedFlow=window.MiniMafiaNightScheduler.markResolved(game.nightFlow);
+ if(resolvedFlow.ok)game.nightFlow=resolvedFlow.session;
  game.nightResolved=true;
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
  save();renderBoard();
+ announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");
  toast(lang==='fa'?'اقدامات شب پردازش شد.':'Night actions resolved.');
 }
 function changePhase(){
