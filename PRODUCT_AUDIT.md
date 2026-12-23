@@ -154,6 +154,18 @@ The night-flow work was added to `rebuild/mafia-plus-base`. It extends the exist
 - `night-scheduler.js` and `tests/night-scheduler.test.js` cover ordered role planning, blocked/dead/spent roles, operation advancement, duplicate prevention, pause/resume, and persisted session validation.
 - The Classic full-round integration test also verifies that a new round does not reuse the previous night's scheduler session.
 - CI run **#161** passed: **99 tests passed, 0 failed, 0 skipped**, plus JavaScript syntax, PWA manifest, and required-file checks.
-- CI run #161 predates the subsequent custom-night announcement recovery refinement; the latest commit must receive its own CI run before that refinement is considered verified.
+- Follow-up CI run **#162** covers custom-night announcement recovery; CI run **#164** covers the subsequent voting, nomination, elimination, and no-elimination narration updates. Both passed with 99 tests, 0 failures, and 0 skipped.
 
 The current implementation is a guided night moderator for Classic and the current Godfather ruleset, not a fully autonomous moderator for every scenario. It intentionally waits for real player choices and leaves unsupported scenario abilities to the moderator.
+
+
+## 9. Follow-up verification — 2026-12-23
+
+- The sequential night flow now keeps the Pause control available while a role announcement is playing. Interrupted wake/sleep announcements are persisted so resuming does not silently skip the active role.
+- Wake-announcement completion markers are saved after playback rather than before it; if the page reloads during a wake announcement, the active role is called again instead of being treated as already announced.
+- Custom-scenario role-call narration likewise records completion after the announcement, and handles a custom scenario with no night-action roles.
+- Day announcements now include nomination added/removed, vote leader awaiting confirmation, second tie awaiting moderator decision, vote elimination, last-move pending state, and ending a day without elimination.
+- CI run **#164** passed: **99 tests passed, 0 failed, 0 skipped**; JavaScript syntax, PWA manifest parsing, and required app-file checks also passed.
+- Browser-based UI testing, actual audible TTS testing, mobile-device testing, per-role countdown/timeout policy, and full offline voice-runtime verification remain outstanding.
+
+These changes are on `rebuild/mafia-plus-base`; `main` was not modified.
