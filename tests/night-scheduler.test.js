@@ -1,0 +1,144 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const scheduler = require("../night-scheduler.js");
+
+function player(id, roleId, team, extra = {}) {
+  return { id, name: id, alive: true, role: { id: roleId, name: roleId, team, uses: {} }, abilityUses: {}, ...extra };
+}
+function game(scenario, players, round = 1) {
+  return { scenario, players, round, phase: "night" };
+}
+
+test("Classic plan includes only living and unblocked night roles", () => {
+  const state = game("classic", [
+    player("m1", "mafia", "secret"),
+    player("m2", "mafia", "secret", { handcuffedUntilRound: 1 }),
+    player("d", "doctor", "town"),
+    player("x", "detective", "town", { alive: false }),
+    player("c", "citizen", "town")
+  ]);
+  const plan = scheduler.buildNightPlan(state);
+  assert.equal(plan.automated, true);
+  assert.deepEqual(plan.steps.map(step => step.id), ["classic_mafia", "classic_doctor"]);
+  assert.deepEqual(plan.steps[0].roleIds, ["m1"]);
+});
+
+test("Classic plan skips night actions for a fully blocked Mafia team", () => {
+  const state = game("classic", [
+    player("m1", "mafia", "secret", { handcuffedUntilRound: 1 }),
+    player("d", "doctor", "town"),
+    player("x", "detective", "town")
+  ]);
+  assert.deepEqual(scheduler.buildNightPlan(state).steps.map(step => step.id), ["classic_doctor", "classic_detective"]);
+});
+
+test("Godfather first-night schedule starts with Nostradamus", () => {
+  const state = game("godfather", [
+    player("n", "nostradamus", "independent", { role: { id: "nostradamus", name: "نوستراداموس", team: "independent", uses: { intro_scan: 1 } } }),
+    player("g", "godfather", "mafia", { role: { id: "godfather", name: "پدرخوانده", team: "mafia", uses: { sixth_sense: 1 } } }),
+    player("m", "matador", "mafia"),
+    player("d", "doctor_watson", "town"),
+    player("c", "citizen_kane", "town", { role: { id: "citizen_kane", name: "همشهری کین", team: "town", uses: { investigate_mafia: 1 } } }),
+    player("k", "constantine", "town", { role: { id: "constantine", name: "کنستانتین", team: "town", uses: { revive: 1 } } })
+  ], 1);
+  const plan = scheduler.buildNightPlan(state);
+  assert.deepEqual(plan.steps.map(step => step.id), [
+    "nostradamus_intro", "mafia_team", "doctor_watson", "citizen_kane"
+  ]);
+  assert.deepEqual(plan.steps[1].cardIds, ["matador", "mafia_team"]);
+  assert.equal(plan.steps[0].wakeFa.includes("سه بازیکن"), true);
+});
+
+test("Godfather schedule omits Nostradamus after the introduction night", () => {
+  const state = game("godfather", [
+    player("n", "nostradamus", "independent"),
+    player("g", "godfather", "mafia"),
+    player("d", "doctor_watson", "town")
+  ], 2);
+  assert.deepEqual(scheduler.buildNightPlan(state).steps.map(step => step.id), ["mafia_team", "doctor_watson"]);
+});
+
+test("Godfather skips one-use abilities already consumed", () => {
+  const state = game("godfather", [
+    player("g", "godfather", "mafia"),
+    player("k", "citizen_kane", "town", {
+      role: { id: "citizen_kane", name: "همشهری کین", team: "town", uses: { investigate_mafia: 1 } },
+      abilityUses: { investigate_mafia: 1 }
+    })
+  ], 2);
+  assert.deepEqual(scheduler.buildNightPlan(state).steps.map(step => step.id), ["mafia_team"]);
+});
+
+test("Constantine wakes only when a valid dead target exists", () => {
+  const role = { id: "constantine", name: "کنستانتین", team: "town", uses: { revive: 1 } };
+  const noDead = game("godfather", [player("g", "godfather", "mafia"), player("k", "constantine", "town", { role })], 2);
+  assert.equal(scheduler.buildNightPlan(noDead).steps.some(step => step.id === "constantine"), false);
+  const withDead = game("godfather", [
+    player("g", "godfather", "mafia"),
+    player("k", "constantine", "town", { role }),
+    player("dead", "citizen", "town", { alive: false })
+  ], 2);
+  assert.equal(scheduler.buildNightPlan(withDead).steps.some(step => step.id === "constantine"), true);
+});
+
+test("Zodiac and custom scenarios are explicitly not auto-resolved", () => {
+  for (const scenario of ["zodiac", "custom"]) {
+    const plan = scheduler.buildNightPlan(game(scenario, [player("p", "citizen", "town")]));
+    assert.equal(plan.ok, true);
+    assert.equal(plan.automated, false);
+    assert.equal(plan.steps.length, 0);
+    assert.match(plan.reason, /دستی|خودکار/);
+  }
+});
+
+test("A session persists its ordered steps and begins at the first one", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  const session = scheduler.createSession(state);
+  assert.equal(session.status, "running");
+  assert.equal(scheduler.getActiveStep(session).id, "classic_mafia");
+  assert.deepEqual(scheduler.validateSession(session, state), { ok: true });
+});
+
+test("A completed step stores submitted action data and advances exactly once", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  let session = scheduler.createSession(state);
+  const first = scheduler.completeStep(session, "classic_mafia", { targetId: "p2" }, "confirmed", 123);
+  assert.equal(first.ok, true);
+  assert.equal(first.session.steps[0].status, "confirmed");
+  assert.deepEqual(first.session.actions.classic_mafia, { targetId: "p2" });
+  assert.equal(first.session.currentIndex, 1);
+  assert.equal(scheduler.getActiveStep(first.session).id, "classic_doctor");
+});
+
+test("A skipped action is recorded and cannot be completed twice", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  const session = scheduler.createSession(state);
+  const skipped = scheduler.completeStep(session, "classic_mafia", null, "skipped", 321);
+  assert.equal(skipped.ok, true);
+  assert.equal(skipped.session.steps[0].status, "skipped");
+  const duplicate = scheduler.completeStep(skipped.session, "classic_mafia", null);
+  assert.equal(duplicate.ok, false);
+});
+
+test("A step other than the active one cannot be advanced", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  const session = scheduler.createSession(state);
+  assert.equal(scheduler.completeStep(session, "classic_doctor", {}).ok, false);
+});
+
+test("The final completed step moves the session into ready-to-resolve", () => {
+  const state = game("classic", [player("m", "mafia", "secret")]);
+  let session = scheduler.createSession(state);
+  const next = scheduler.completeStep(session, "classic_mafia", { targetId: null });
+  assert.equal(next.session.status, "ready_to_resolve");
+  assert.equal(scheduler.getActiveStep(next.session), null);
+  const resolved = scheduler.markResolved(next.session, 456);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.session.status, "resolved");
+});
+
+test("An outdated session is rejected after the round changes", () => {
+  const state = game("classic", [player("m", "mafia", "secret")]);
+  const session = scheduler.createSession(state);
+  assert.equal(scheduler.validateSession(session, { ...state, round: 2 }).ok, false);
+});
