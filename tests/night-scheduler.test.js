@@ -159,7 +159,8 @@ test("Night flow can pause and resume without losing the active role", () => {
 
 test("Night flow cannot be paused twice or resumed while running", () => {
   const session = scheduler.createSession(game("classic", [player("m", "mafia", "secret")]));
-  assert.equal(scheduler.pauseSession(session).ok, true);
-  assert.equal(scheduler.pauseSession(session).ok, false);
+  const paused = scheduler.pauseSession(session);
+  assert.equal(paused.ok, true);
+  assert.equal(scheduler.pauseSession(paused.session).ok, false);
   assert.equal(scheduler.resumeSession(session).ok, false);
 });
