@@ -288,7 +288,7 @@ function renderBoard(){
  if(isNight&&(hasAutomatedNight||isCustomNight))renderNightActions();
  else if(!isNight)$("nightActionsPanel").innerHTML="";
  if(isNight&&hasAutomatedNight&&game.nightMode!=="manual"&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
- if(isNight&&isCustomNight&&!game.nightResolved)maybeStartCustomNightNarration();
+ if(isNight&&isCustomNight&&game.nightMode!=="manual"&&!game.nightResolved)maybeStartCustomNightNarration();
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
  if(game.phase==="voting")renderVotes();
  if(customScheduleChanged)save();
@@ -601,7 +601,12 @@ async function maybeStartNightNarration(){
   await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.":"Night has fallen. All players, close your eyes and remain silent.");
   if(step)await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
   else await announceAndWait(lang==="fa"?"هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.":"No active night roles. The night is being resolved.");
-  nightFlowBusy=false;renderNightFlowUI();if(!step&&game?.phase==="night"&&!game.nightResolved&&game.nightMode!=="semi")resolveNightActions();return;
+  nightFlowBusy=false;renderNightFlowUI();
+  if(!step&&game?.phase==="night"&&!game.nightResolved){
+   game.nightFlow.finalSleepAnnounced=true;save();
+   if(game.nightMode!=="semi")resolveNightActions();
+  }
+  return;
  }
  if(step&&flow.announcedStepId!==step.id){
   flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
@@ -609,7 +614,8 @@ async function maybeStartNightNarration(){
   nightFlowBusy=false;renderNightFlowUI();
  }
  if(flow.status==="ready_to_resolve"&&!game.nightResolved){
-  nightFlowBusy=true;await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may sleep.");
+  nightFlowBusy=true;
+  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may sleep.");}
   nightFlowBusy=false;
   if(game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
@@ -634,7 +640,8 @@ async function advanceNightFlow(skip){
   await announceAndWait(lang==="fa"?next.wakeFa:next.wakeEn);
   nightFlowBusy=false;renderNightFlowUI();
  }else{
-  await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند. نتیجهٔ شب در حال جمع‌بندی است.":"All roles may sleep. Resolving the night.");
+  game.nightFlow.finalSleepAnnounced=true;save();
+  await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may sleep.");
   nightFlowBusy=false;if(game?.phase==="night"&&!game.nightResolved&&game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
 }
