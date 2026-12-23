@@ -254,7 +254,7 @@ function renderBoard(){
   customScheduleChanged=true;
  }
  const customNightComplete=isCustomNight&&Array.isArray(game.customNightActions)&&game.customNightActions.every(step=>step.status!=="pending");
- $("nightResult").classList.toggle("hidden",!isNight||(hasAutomatedNight&&game.scenario!=="zodiac")||(isCustomNight&&(!customNightComplete||game.nightResolved)));
+ $("nightResult").classList.toggle("hidden",!isNight||(hasAutomatedNight&&game.scenario!=="zodiac")||(isCustomNight&&(!customNightComplete||game.nightResolved))||(game.scenario==="zodiac"&&game.nightResolved));
  $("nightActionsPanel").classList.toggle("hidden",!isNight||(!hasAutomatedNight&&!isCustomNight)||((game.scenario==="godfather"||game.scenario==="zodiac")&&game.nightResolved)||(isCustomNight&&game.nightResolved));
  $("votingPanel").classList.toggle("hidden",game.phase!=="voting");
  $("dayActionsPanel").classList.toggle("hidden",!isDayFlow);
@@ -289,7 +289,7 @@ function renderBoard(){
  else if(!isNight)$("nightActionsPanel").innerHTML="";
  if(isNight&&hasAutomatedNight&&(game.scenario==="zodiac"||game.nightMode!=="manual")&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
  if(isNight&&isCustomNight&&game.nightMode!=="manual"&&!game.nightResolved)maybeStartCustomNightNarration();
- if(isNight&&game.scenario==="zodiac")maybeAnnounceZodiacManualNight();
+
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();renderNightReport();
  if(game.phase==="voting")renderVotes();
  if(customScheduleChanged)save();
@@ -964,7 +964,7 @@ function changePhase(){
   toast(lang==="fa"?"ابتدا نوبت صحبت همهٔ بازیکنان مجاز را کامل کن.":"Complete all eligible speaking turns first.");return;
  }
  if(current==="night"&&(game.scenario==="godfather"||game.scenario==="classic"||game.scenario==="zodiac")&&!game.nightResolved){toast(lang==="fa"?"ابتدا اقدامات شب را پردازش کن.":"Resolve night actions first.");return}
- if(current==="night"&&(game.scenario==="custom"||game.scenario==="zodiac")&&!game.nightResolved){toast(lang==="fa"?"ابتدا نتیجهٔ دستی شب را ثبت کن.":"Record the manual night result first.");return}
+ if(current==="night"&&game.scenario==="custom"&&!game.nightResolved){toast(lang==="fa"?"ابتدا نتیجهٔ دستی شب را ثبت کن.":"Record the manual night result first.");return}
  if(current==="night"&&game.scenario==="godfather"&&game.round===1&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")&&game.nostradamusAlignment===null){
   const alignment=$("nostradamusAlignment")?.value||"";
   if(!["town","mafia"].includes(alignment)){toast(lang==="fa"?"ابتدا انتخاب هم‌پیمانی نوستراداموس را ثبت کن.":"Record Nostradamus's alignment first.");return}
