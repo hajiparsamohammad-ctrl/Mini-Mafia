@@ -776,6 +776,21 @@ function renderNightActions(){
   restoreNightFlowInputs();renderNightFlowUI();
   return;
  }
+ if(game.scenario==="zodiac"){
+  const prompts=[
+   ["zodiac_mafia_team","تیم مافیا","اعضای زندهٔ مافیا اقدام گروهی را طبق قوانین سناریو انجام دهند."],
+   ["zodiac_independent","زودیاک","زودیاک اقدام اختصاصی خود را انجام دهد."],
+   ["zodiac_doctor","پزشک","پزشک هدف حفاظت را انتخاب کند."],
+   ["zodiac_detective","کارآگاه","کارآگاه هدف استعلام را انتخاب کند."],
+   ["zodiac_ocean","اوشن","اوشن اقدام آشنایی یا هم‌پیمانی را انجام دهد."]
+  ];
+  const cards=prompts.filter(([id])=>game.nightFlow?.steps.some(step=>step.id===id)).map(([id,title,description])=>
+   '<article class="action-card" data-night-step="'+id+'"><h4>'+title+'</h4><p>'+description+'</p><p class="fineprint">گرداننده اقدام را طبق قوانین سناریو اجرا و سپس تأیید کند.</p></article>'
+  ).join("");
+  $("nightActionsPanel").innerHTML='<div class="night-action-grid">'+(cards||'<p class="fineprint">امشب نقش زنده‌ای با اقدام شبانه در برنامه نیست.</p>')+'</div><div class="action-footer"><p class="fineprint">ترتیب فراخوانی نقش‌ها هدایت می‌شود؛ اثر توانایی‌های زودیاک هنوز توسط موتور بازی اجرا نمی‌شود.</p><button id="resolveNightBtn" class="btn primary">ثبت نتیجه و آغاز صبح</button></div>';
+  renderNightFlowUI();return;
+ }
+
  const godfather=game.players.find(p=>p.alive&&p.role.id==='godfather');
  const saul=game.players.find(p=>p.alive&&p.role.id==='saul');
  const matador=game.players.find(p=>p.alive&&p.role.id==='matador');
