@@ -128,16 +128,18 @@ function nextReveal(){
  game=transition.state;log(tr("nightStart"));save();showBoard();renderGame();
 }
 function showBoard(){$("revealPanel").classList.add("hidden");$("boardPanel").classList.remove("hidden");$("resultPanel").classList.add("hidden");renderBoard()}
-let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorSources=[],narratorNextPlayAt=0;
+let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorSources=[],narratorNextPlayAt=0,narratorGenerating=false,narratorFallbackSpeaking=false;
+let nightFlowBusy=false,customNightVoiceBusy=false;
 function setNarration(text){$("narration").textContent=text}
 function narratorStatus(text,progress=null){
  const status=$("voiceStatus");if(status)status.textContent=text;
  const bar=$("voiceProgress");if(bar){bar.hidden=progress===null;bar.value=progress===null?0:progress}
 }
 function stopNarratorAudio(){
- narratorActiveId++;
+ narratorActiveId++;narratorGenerating=false;narratorFallbackSpeaking=false;
  if(narratorWorker)narratorWorker.postMessage({type:"cancel",id:narratorActiveId-1});
  narratorSources.forEach(source=>{try{source.stop()}catch{}});
+ if("speechSynthesis"in window)speechSynthesis.cancel();
  narratorSources=[];narratorNextPlayAt=0;
 }
 function queueNarratorChunk(samples,sampleRate){
@@ -152,8 +154,11 @@ function queueNarratorChunk(samples,sampleRate){
 }
 function fallbackNarration(text){
  if(!text)return;
- if("speechSynthesis"in window){const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang==="fa"?"fa-IR":"en-US";utterance.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(utterance)}
- else narratorStatus(lang==="fa"?"پخش صدا در این مرورگر پشتیبانی نمی‌شود.":"Audio playback is not supported in this browser.");
+ if("speechSynthesis"in window){
+  const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang==="fa"?"fa-IR":"en-US";utterance.rate=.9;
+  utterance.onstart=()=>{narratorFallbackSpeaking=true};utterance.onend=()=>{narratorFallbackSpeaking=false};utterance.onerror=()=>{narratorFallbackSpeaking=false};
+  speechSynthesis.cancel();narratorFallbackSpeaking=true;speechSynthesis.speak(utterance);
+ }else{narratorFallbackSpeaking=false;narratorStatus(lang==="fa"?"پخش صدا در این مرورگر پشتیبانی نمی‌شود.":"Audio playback is not supported in this browser.");}
 }
 function ensureNarrator(){
  if(narratorWorker)return;
@@ -176,14 +181,14 @@ function ensureNarrator(){
   }else if(message.type==="chunk"&&message.id===narratorActiveId){
    queueNarratorChunk(message.audio,message.sampleRate);
   }else if(message.type==="done"&&message.id===narratorActiveId){
-   narratorLoading=false;narratorStatus("خواندن اعلان تمام شد.",1);
+   narratorLoading=false;narratorGenerating=false;narratorStatus("خواندن اعلان تمام شد.",1);
   }else if(message.type==="error"){
-   narratorLoading=false;narratorStatus("خطای گوینده: "+message.message);
+   narratorLoading=false;narratorGenerating=false;narratorStatus("خطای گوینده: "+message.message);
    const fallbackText=narratorPendingText||narratorCurrentText;
    narratorPendingText="";fallbackNarration(fallbackText);
   }
  };
- narratorWorker.onerror=()=>{narratorReady=false;narratorLoading=false;narratorStatus(lang==="fa"?"بارگذاری موتور صدا ناموفق بود؛ اتصال اینترنت را بررسی کن.":"Voice engine failed to load; check your connection.");fallbackNarration(narratorPendingText||narratorCurrentText);narratorPendingText=""};
+ narratorWorker.onerror=()=>{narratorReady=false;narratorLoading=false;narratorGenerating=false;narratorStatus(lang==="fa"?"بارگذاری موتور صدا ناموفق بود؛ صدای جایگزین فعال می‌شود.":"Voice engine failed; browser fallback is active.");fallbackNarration(narratorPendingText||narratorCurrentText);narratorPendingText=""};
  narratorWorker.postMessage({type:"check_cache"});
 }
 function prepareNarrator(){
@@ -202,10 +207,23 @@ function speakNarration(text=$("narration").textContent){
  if(!narratorReady){prepareNarrator();return}
  narratorPendingText="";
  narratorActiveId++;
- narratorStatus("در حال تولید صدا…");
+ narratorStatus("در حال تولید صدا…");narratorGenerating=true;
  narratorWorker.postMessage({type:"speak",id:narratorActiveId,text:clean,voice:$("narratorVoice")?.value||"voa_man",speed:.94,pitchShift:0,pitchRange:1.05});
 }
 function announce(text){setNarration(text);speakNarration(text)}
+async function announceAndWait(text){
+ setNarration(text);speakNarration(text);
+ const started=Date.now();let quietSince=0;
+ await new Promise(resolve=>{
+  const poll=()=>{
+   const audioBusy=narratorSources.length>0||(narratorAudioContext&&narratorAudioContext.currentTime+0.03<narratorNextPlayAt);
+   const busy=narratorLoading||narratorGenerating||narratorFallbackSpeaking||audioBusy;
+   if(!busy&&Date.now()-started>300){if(!quietSince)quietSince=Date.now();if(Date.now()-quietSince>450)return resolve()}else quietSince=0;
+   if(Date.now()-started>90000)return resolve();
+   setTimeout(poll,120);
+  };poll();
+ });
+}
 function renderBoard(){
  const isNight=game.phase==="night",isDiscussion=game.phase==="discussion",isDayFlow=["nomination","defense"].includes(game.phase),isLastMove=game.phase==="last_move";
  const phaseName=game.phase==="night"?"night":game.phase==="discussion"?"discussion":game.phase==="nomination"?"nomination":game.phase==="defense"?"defense":isLastMove?(lang==="fa"?"کارت حرکت آخر":"Last move"):"voting";
@@ -215,6 +233,7 @@ function renderBoard(){
  $("roundCount").textContent=game.round;
  $("boardTitle").textContent=isLastMove?(lang==="fa"?"کارت حرکت آخر":"Last move"):((isNight?tr("night"):tr("day"))+" "+game.round);
  const hasAutomatedNight=game.scenario==="godfather"||game.scenario==="classic";
+ if(isNight&&hasAutomatedNight&&!game.nightResolved)ensureNightFlow();
  const isCustomNight=game.scenario==="custom";
  let customScheduleChanged=false;
  if(isNight&&isCustomNight&&(game.customNightRound!==game.round||!Array.isArray(game.customNightActions))){
@@ -231,7 +250,7 @@ function renderBoard(){
  $("lastMovePanel").classList.toggle("hidden",!isLastMove);
  $("nextPhaseBtn").classList.toggle("hidden",isDayFlow||isLastMove);
  const nostradamusPanel=$("nostradamusPanel");
- if(nostradamusPanel)nostradamusPanel.classList.toggle("hidden",!(isNight&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
+ if(nostradamusPanel)nostradamusPanel.classList.toggle("hidden",!(isNight&&game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
  const chaosPanel=$("zodiacChaosPanel");
  if(chaosPanel)chaosPanel.classList.toggle("hidden",!(game.scenario==="zodiac"&&game.players.filter(p=>p.alive).length===3&&game.players.some(p=>p.alive&&p.role.team==="independent")&&game.zodiacChaosChoice===null));
  const customWinnerPanel=$("customWinnerPanel");
@@ -256,6 +275,8 @@ function renderBoard(){
  target.innerHTML='<option value="">'+tr("noElimination")+'</option>'+game.players.filter(p=>p.alive).map(p=>'<option value="'+game.players.indexOf(p)+'">'+esc(p.name)+'</option>').join("");
  if(isNight&&(hasAutomatedNight||isCustomNight))renderNightActions();
  else if(!isNight)$("nightActionsPanel").innerHTML="";
+ if(isNight&&hasAutomatedNight&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
+ if(isNight&&isCustomNight&&!game.nightResolved)maybeStartCustomNightNarration();
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
  if(game.phase==="voting")renderVotes();
  if(customScheduleChanged)save();
@@ -488,6 +509,145 @@ function renderCustomNightActions(){
  panel.innerHTML='<div class="custom-night-scheduler"><div class="custom-night-head"><div><p class="eyebrow">CUSTOM NIGHT SCHEDULER</p><h3>'+(lang==="fa"?"ترتیب عملیات شب":"Night action order")+'</h3></div><span class="custom-night-progress">'+done+'/'+total+'</span></div><ol class="custom-night-timeline">'+(timeline||'<li class="custom-night-empty">'+(lang==="fa"?"هیچ نقش زنده‌ای عملیات شبانهٔ فعال ندارد.":"No living role has an active night action.")+'</li>')+'</ol>'+current+'</div>';
 }
 
+function ensureNightFlow(){
+ if(!game||game.phase!=="night"||!window.MiniMafiaNightScheduler)return null;
+ const result=window.MiniMafiaNightScheduler.ensureSession(game);
+ if(!result.ok){toast(result.error);return null}
+ if(result.created){game.nightFlow=result.session;save()}
+ return game.nightFlow;
+}
+function activeNightFlowStep(){return game?.nightFlow?window.MiniMafiaNightScheduler?.getActiveStep(game.nightFlow)||null:null}
+function nightStepFieldIds(id){
+ return ({
+  classic_mafia:["classicMafiaTarget"],classic_doctor:["classicDoctorTarget"],classic_detective:["classicDetectiveTarget"],
+  nostradamus_intro:["nostradamusScan1","nostradamusScan2","nostradamusScan3"],
+  mafia_team:["matadorTargetId","mafiaMode","mafiaTargetId","guessedRoleId"],
+  doctor_watson:["doctorTargetId"],citizen_kane:["kaneTargetId"],constantine:["constantineTargetId"]
+ })[id]||[];
+}
+function captureNightStepInputs(step){
+ const data={};nightStepFieldIds(step.id).forEach(id=>{const el=$(id);if(el)data[id]=el.value||""});return data;
+}
+function restoreNightFlowInputs(){
+ const flow=game?.nightFlow;if(!flow)return;
+ Object.values(flow.actions||{}).forEach(data=>{if(data&&typeof data==="object")Object.entries(data).forEach(([id,value])=>{const el=$(id);if(el)el.value=value??""})});
+ if(flow.draft&&flow.draft.stepId===activeNightFlowStep()?.id&&flow.draft.data)Object.entries(flow.draft.data).forEach(([id,value])=>{const el=$(id);if(el)el.value=value??""});
+ const mode=$("mafiaMode");if(mode&&$("guessRoleField"))$("guessRoleField").classList.toggle("hidden",mode.value!=="sixth_sense");
+}
+function persistNightFlowDraft(){
+ const step=activeNightFlowStep();if(!step||!game.nightFlow||game.nightFlow.status!=="running")return;
+ game.nightFlow.draft={stepId:step.id,data:captureNightStepInputs(step)};save();
+}
+function renderNightFlowUI(){
+ const panel=$("nightActionsPanel");if(!panel||!game?.nightFlow)return;
+ let nav=$("nightFlowNav");if(!nav){nav=document.createElement("section");nav.id="nightFlowNav";nav.className="night-flow-nav";nav.setAttribute("aria-live","polite");panel.append(nav)}
+ const flow=game.nightFlow,step=activeNightFlowStep(),total=flow.steps.length,done=flow.currentIndex;
+ panel.querySelectorAll("[data-night-step]").forEach(card=>{card.hidden=!step||!step.cardIds.includes(card.dataset.nightStep)});
+ const resolveButton=$("resolveNightBtn");if(resolveButton)resolveButton.classList.toggle("hidden",!!step||flow.status==="paused");
+ if(step){
+  setNarration(lang==="fa"?step.wakeFa:step.wakeEn);
+  const title=lang==="fa"?step.labelFa:step.labelEn,note=lang==="fa"?step.noteFa:step.noteEn,paused=flow.status==="paused";
+  nav.innerHTML='<div class="night-flow-progress"><div><span>'+(lang==="fa"?"ترتیب شب":"NIGHT SEQUENCE")+'</span><b>'+done+'/'+total+'</b></div><progress max="'+Math.max(1,total)+'" value="'+done+'"></progress></div>'+
+   '<div class="night-flow-current"><p class="eyebrow">'+(lang==="fa"?"نوبت فعلی":"CURRENT ROLE")+'</p><h3>'+esc(title)+'</h3><p>'+esc(lang==="fa"?step.wakeFa:step.wakeEn)+'</p>'+(note?'<small>'+esc(note)+'</small>':"")+
+   (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+'</div>'+
+   '<div class="night-flow-actions">'+(paused?'<button type="button" class="btn primary" data-night-resume="1">'+(lang==="fa"?"ادامه جریان شب":"Resume night flow")+'</button>':
+    '<button type="button" class="btn quiet" data-night-pause="1">'+(lang==="fa"?"توقف جریان شب":"Pause night flow")+'</button><button type="button" class="btn quiet" data-night-skip="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"بدون اقدام / رد نقش":"Skip role")+'</button><button type="button" class="btn primary" data-night-next="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"ثبت و نقش بعدی ←":"Confirm & next →")+'</button>')+'</div>';
+  if(nightFlowBusy)nav.querySelectorAll("button").forEach(button=>button.disabled=true);
+ }else if(flow.status==="ready_to_resolve"){
+  nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"همهٔ نقش‌ها فراخوانی شدند.":"All scheduled roles have been called.")+'</strong><p>'+(lang==="fa"?"نتیجهٔ شب در حال جمع‌بندی است.":"Night results are ready to be resolved.")+'</p></div>';
+  if(resolveButton)resolveButton.classList.remove("hidden");
+ }else if(flow.status==="resolved"){
+  nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
+ }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
+ const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
+}
+function validateNightStepInput(step,data){
+ const value=id=>data[id]||null;
+ if(step.id==="nostradamus_intro"){
+  const ids=["nostradamusScan1","nostradamusScan2","nostradamusScan3"].map(value).filter(Boolean);
+  if(ids.length!==3||new Set(ids).size!==3)return lang==="fa"?"برای نوستراداموس باید دقیقاً سه بازیکن متفاوت انتخاب کنی.":"Nostradamus requires three distinct players.";
+  const actor=game.players.find(p=>p.alive&&p.role.id==="nostradamus");
+  if(ids.some(id=>{const p=game.players.find(x=>x.id===id);return !p||!p.alive||p.id===actor?.id}))return lang==="fa"?"هدف‌های نوستراداموس باید سه بازیکن زنده و متفاوت از خودش باشند.":"Nostradamus targets must be three living players other than itself.";
+ }
+ if(step.id==="mafia_team"){
+  const mode=value("mafiaMode"),target=value("mafiaTargetId"),matadorTarget=value("matadorTargetId");
+  if(mode&&!target)return lang==="fa"?"برای اقدام تیم مافیا هدف را انتخاب کن یا حالت بدون اقدام را انتخاب کن.":"Select a Mafia target or choose no team action.";
+  if(mode==="sixth_sense"&&!value("guessedRoleId"))return lang==="fa"?"برای حس ششم نقش موردنظر را مشخص کن.":"Choose a role guess for Sixth Sense.";
+  if(matadorTarget&&matadorTarget===game.previousMatadorTargetId)return lang==="fa"?"ماتادور نمی‌تواند هدف شب قبل را دوباره انتخاب کند.":"Matador cannot repeat the previous target.";
+ }
+ return "";
+}
+function clearNightStepInputs(step){
+ nightStepFieldIds(step.id).forEach(id=>{const el=$(id);if(el)el.value=""});
+ if(step.id==="mafia_team"&&$("guessRoleField"))$("guessRoleField").classList.add("hidden");
+}
+async function maybeStartNightNarration(){
+ if(nightFlowBusy||!game||game.phase!=="night"||game.nightResolved||!game.nightFlow)return;
+ const flow=game.nightFlow,step=activeNightFlowStep();
+ if(!flow.openingAnnounced){
+  flow.openingAnnounced=true;if(step)flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
+  await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.":"Night has fallen. All players, close your eyes and remain silent.");
+  if(step)await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
+  else await announceAndWait(lang==="fa"?"هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.":"No active night roles. The night is being resolved.");
+  nightFlowBusy=false;renderNightFlowUI();if(!step&&game?.phase==="night"&&!game.nightResolved)resolveNightActions();return;
+ }
+ if(step&&flow.announcedStepId!==step.id){
+  flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
+  await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
+  nightFlowBusy=false;renderNightFlowUI();
+ }
+ if(flow.status==="ready_to_resolve"&&!game.nightResolved){
+  nightFlowBusy=true;await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند. نتیجهٔ شب در حال جمع‌بندی است.":"All roles may sleep. Resolving the night.");
+  nightFlowBusy=false;resolveNightActions();
+ }
+}
+async function advanceNightFlow(skip){
+ if(nightFlowBusy||!game?.nightFlow)return;
+ const step=activeNightFlowStep();if(!step)return;
+ const data=skip?null:captureNightStepInputs(step);
+ if(!skip){const error=validateNightStepInput(step,data);if(error){toast(error);return}}
+ snapshot();
+ const result=window.MiniMafiaNightScheduler.completeStep(game.nightFlow,step.id,data,skip?"skipped":"confirmed");
+ if(!result.ok){undoStack.pop();toast(result.error);return}
+ game.nightFlow=result.session;game.nightFlow.draft=null;
+ if(skip)clearNightStepInputs(step);
+ log(lang==="fa"?step.labelFa+(skip?" بدون اقدام رد شد.":" عملیات ثبت شد."):(step.labelEn+(skip?" was skipped.":" action recorded.")));
+ save();renderNightFlowUI();nightFlowBusy=true;
+ await announceAndWait(lang==="fa"?step.sleepFa:step.sleepEn);
+ const next=activeNightFlowStep();
+ if(next){
+  game.nightFlow.announcedStepId=next.id;save();renderNightFlowUI();
+  await announceAndWait(lang==="fa"?next.wakeFa:next.wakeEn);
+  nightFlowBusy=false;renderNightFlowUI();
+ }else{
+  await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند. نتیجهٔ شب در حال جمع‌بندی است.":"All roles may sleep. Resolving the night.");
+  nightFlowBusy=false;if(game?.phase==="night"&&!game.nightResolved)resolveNightActions();
+ }
+}
+async function maybeStartCustomNightNarration(){
+ if(customNightVoiceBusy||!game||game.phase!=="night"||game.scenario!=="custom"||game.nightResolved)return;
+ const steps=game.customNightActions||[],pending=steps.find(step=>step.status==="pending");
+ if(!game.customNightFlow)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
+ if(game.customNightFlow.round!==game.round)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
+ if(!game.customNightFlow.openingAnnounced){
+  game.customNightFlow.openingAnnounced=true;if(pending)game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
+  await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.":"Night has fallen. All players, close your eyes.");
+  if(pending)await announceAndWait(lang==="fa"?pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.":pending.roleName+" wakes. Perform this role's action under the scenario rules.");
+  customNightVoiceBusy=false;return;
+ }
+ if(pending&&game.customNightFlow.announcedActionId!==pending.id){
+  const previous=steps.slice().reverse().find(step=>step.status!=="pending");
+  game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
+  if(previous)await announceAndWait(lang==="fa"?previous.roleName+" بخوابد.":previous.roleName+" may sleep.");
+  await announceAndWait(lang==="fa"?pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.":pending.roleName+" wakes. Perform this role's action under the scenario rules.");
+  customNightVoiceBusy=false;return;
+ }
+ if(!pending&&steps.length&&!game.customNightFlow.completedAnnounced){
+  game.customNightFlow.completedAnnounced=true;save();customNightVoiceBusy=true;
+  await announceAndWait(lang==="fa"?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"All night roles have been called. The moderator should record the night result.");
+  customNightVoiceBusy=false;
+ }
+}
 function renderNightActions(){
  const alive=game.players.filter(p=>p.alive), dead=game.players.filter(p=>!p.alive);
  if(game.scenario==="custom"){renderCustomNightActions();return}
@@ -507,11 +667,12 @@ function renderNightActions(){
   const doctor=game.players.find(p=>p.alive&&p.role.id==="doctor");
   const detective=game.players.find(p=>p.alive&&p.role.id==="detective");
   let html='<div class="night-action-grid">';
-  if(mafiaAvailable)html+='<div class="action-card"><h4>'+(fa?"تیم مافیا":"Mafia team")+'</h4>'+nightSelect("classicMafiaTarget",fa?"هدف شب":"Night target",alive.filter(p=>p.role.team!=="secret"))+'<p class="fineprint">'+(fa?"یک هدف زنده از بیرون تیم مافیا انتخاب کن.":"Choose one living non-mafia target.")+'</p></div>';
-  if(doctor)html+='<div class="action-card"><h4>'+(fa?"دکتر":"Doctor")+'</h4>'+nightSelect("classicDoctorTarget",fa?"بازیکن تحت حفاظت":"Protect player",alive)+'<p class="fineprint">'+(fa?"حفاظت، حذف شبانهٔ همان بازیکن را خنثی می‌کند.":"Protection cancels the Mafia night elimination against that player.")+'</p></div>';
-  if(detective)html+='<div class="action-card"><h4>'+(fa?"کارآگاه":"Detective")+'</h4>'+nightSelect("classicDetectiveTarget",fa?"بازیکن مورد بررسی":"Investigate player",alive,false,detective.id)+'<p class="fineprint">'+(fa?"نتیجه فقط در گزارش گرداننده نمایش داده می‌شود.":"The result is shown in the moderator report.")+'</p></div>';
+  if(mafiaAvailable)html+='<div class="action-card" data-night-step="classic_mafia"><h4>'+(fa?"تیم مافیا":"Mafia team")+'</h4>'+nightSelect("classicMafiaTarget",fa?"هدف شب":"Night target",alive.filter(p=>p.role.team!=="secret"))+'<p class="fineprint">'+(fa?"یک هدف زنده از بیرون تیم مافیا انتخاب کن.":"Choose one living non-mafia target.")+'</p></div>';
+  if(doctor)html+='<div class="action-card" data-night-step="classic_doctor"><h4>'+(fa?"دکتر":"Doctor")+'</h4>'+nightSelect("classicDoctorTarget",fa?"بازیکن تحت حفاظت":"Protect player",alive)+'<p class="fineprint">'+(fa?"حفاظت، حذف شبانهٔ همان بازیکن را خنثی می‌کند.":"Protection cancels the Mafia night elimination against that player.")+'</p></div>';
+  if(detective)html+='<div class="action-card" data-night-step="classic_detective"><h4>'+(fa?"کارآگاه":"Detective")+'</h4>'+nightSelect("classicDetectiveTarget",fa?"بازیکن مورد بررسی":"Investigate player",alive,false,detective.id)+'<p class="fineprint">'+(fa?"نتیجه فقط در گزارش گرداننده نمایش داده می‌شود.":"The result is shown in the moderator report.")+'</p></div>';
   html+='</div><div class="action-footer"><p class="fineprint">'+(fa?"برای نداشتن حذف شبانه، هدف مافیا را خالی بگذار.":"Leave the Mafia target blank for no night elimination.")+'</p><button id="resolveNightBtn" class="btn primary">'+(fa?"پردازش شب":"Resolve night")+'</button></div>';
   $("nightActionsPanel").innerHTML=html;
+  restoreNightFlowInputs();renderNightFlowUI();
   return;
  }
  const godfather=game.players.find(p=>p.alive&&p.role.id==='godfather');
@@ -523,19 +684,20 @@ function renderNightActions(){
  const nostradamus=game.players.find(p=>p.alive&&p.role.id==='nostradamus');
  const used=(p,key)=>p&&((p.abilityUses||{})[key]||0)>=(p.role.uses?.[key]||0);
  let html='<div class="night-action-grid">';
- if(nostradamus&&game.round===1)html+='<div class="action-card"><h4>نوستراداموس · شب معارفه</h4><p>سه بازیکن را برای بررسی انتخاب کن.</p>'+[1,2,3].map(i=>nightSelect('nostradamusScan'+i,'انتخاب '+i,alive,false,nostradamus.id)).join('')+'</div>';
- if(matador)html+='<div class="action-card"><h4>ماتادور</h4>'+nightSelect('matadorTargetId','هدف مسدودسازی',alive,false,matador.id)+'<p class="fineprint">هدف شب قبل: '+(game.previousMatadorTargetId?(game.players.find(p=>p.id===game.previousMatadorTargetId)?.name||'—'):'—')+'</p></div>';
+ if(nostradamus&&game.round===1)html+='<div class="action-card" data-night-step="nostradamus_intro"><h4>نوستراداموس · شب معارفه</h4><p>سه بازیکن را برای بررسی انتخاب کن.</p>'+[1,2,3].map(i=>nightSelect('nostradamusScan'+i,'انتخاب '+i,alive,false,nostradamus.id)).join('')+'</div>';
+ if(matador)html+='<div class="action-card" data-night-step="matador"><h4>ماتادور</h4>'+nightSelect('matadorTargetId','هدف مسدودسازی',alive,false,matador.id)+'<p class="fineprint">هدف شب قبل: '+(game.previousMatadorTargetId?(game.players.find(p=>p.id===game.previousMatadorTargetId)?.name||'—'):'—')+'</p></div>';
  if(godfather||saul) {
   const modes=['<option value="eliminate">شات عادی</option>'];
   if(godfather&&!used(godfather,'sixth_sense'))modes.push('<option value="sixth_sense">حس ششم پدرخوانده</option>');
   if(saul&&!used(saul,'recruit_simple_town')&&game.mafiaPreviouslyEliminated)modes.push('<option value="recruit">خرید شهروند ساده توسط ساول</option>');
-  html+='<div class="action-card"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive,false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
+  html+='<div class="action-card" data-night-step="mafia_team"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive,false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
  }
- if(doctor)html+='<div class="action-card"><h4>دکتر واتسون</h4>'+nightSelect('doctorTargetId','بازیکن تحت حفاظت',alive,false,used(doctor,'self_protect')?doctor.id:null)+'</div>';
- if(kane&&!used(kane,'investigate_mafia'))html+='<div class="action-card"><h4>همشهری کین</h4>'+nightSelect('kaneTargetId','بازیکن مورد بررسی',alive,false,kane.id)+'</div>';
- if(constantine&&!used(constantine,'revive'))html+='<div class="action-card"><h4>کنستانتین</h4>'+nightSelect('constantineTargetId','بازیکن قابل بازگردانی',dead,true)+'</div>';
+ if(doctor)html+='<div class="action-card" data-night-step="doctor_watson"><h4>دکتر واتسون</h4>'+nightSelect('doctorTargetId','بازیکن تحت حفاظت',alive,false,used(doctor,'self_protect')?doctor.id:null)+'</div>';
+ if(kane&&!used(kane,'investigate_mafia'))html+='<div class="action-card" data-night-step="citizen_kane"><h4>همشهری کین</h4>'+nightSelect('kaneTargetId','بازیکن مورد بررسی',alive,false,kane.id)+'</div>';
+ if(constantine&&!used(constantine,'revive'))html+='<div class="action-card" data-night-step="constantine"><h4>کنستانتین</h4>'+nightSelect('constantineTargetId','بازیکن قابل بازگردانی',dead,true)+'</div>';
  html+='</div><div class="action-footer"><p class="fineprint">اقدامات ثبت‌شده پس از تأیید پردازش می‌شوند؛ نتیجه و گزارش‌ها در گزارش رویدادها ذخیره می‌شوند.</p><button id="resolveNightBtn" class="btn primary">'+(lang==='fa'?'پردازش اقدامات شب':'Resolve night actions')+'</button></div>';
  $('nightActionsPanel').innerHTML=html;
+ restoreNightFlowInputs();renderNightFlowUI();
  const mode=$('mafiaMode');if(mode)mode.addEventListener('change',()=>{$('guessRoleField').classList.toggle('hidden',mode.value!=='sixth_sense')});
 }
 function resolveNightActions(){
@@ -726,9 +888,26 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
 });$("nightActionsPanel").addEventListener("click",e=>{
  const action=e.target.closest("[data-custom-night-action]");
  if(action){resolveCustomNightAction(action.dataset.customNightAction);return}
+ const flowControl=e.target.closest("[data-night-next],[data-night-skip],[data-night-pause],[data-night-resume]");
+ if(flowControl){
+  if(flowControl.dataset.nightNext!==undefined){advanceNightFlow(false);return}
+  if(flowControl.dataset.nightSkip!==undefined){advanceNightFlow(true);return}
+  if(flowControl.dataset.nightPause!==undefined){
+   const paused=window.MiniMafiaNightScheduler.pauseSession(game.nightFlow);
+   if(paused.ok){snapshot();game.nightFlow=paused.session;save();stopNarratorAudio();renderNightFlowUI()}
+   return;
+  }
+  if(flowControl.dataset.nightResume!==undefined){
+   const resumed=window.MiniMafiaNightScheduler.resumeSession(game.nightFlow);
+   if(resumed.ok){snapshot();game.nightFlow=resumed.session;save();renderNightFlowUI();maybeStartNightNarration()}
+   return;
+  }
+ }
  if(e.target.id==="resolveNightBtn")resolveNightActions();
  if(e.target.id==="viewDetectiveReport")$("detectiveReportResult")?.classList.toggle("hidden");
-});$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
+});
+$("nightActionsPanel").addEventListener("change",persistNightFlowDraft);
+$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
 $("resolveCustomWinner")?.addEventListener("click",()=>{
  if(game?.scenario!=="custom"||game.scenarioSnapshot?.winnerRule!=="manual")return;
  const team=$("customWinnerChoice").value;
