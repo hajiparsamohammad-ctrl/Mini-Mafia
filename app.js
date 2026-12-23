@@ -574,6 +574,8 @@ function renderNightFlowUI(){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
  renderNightRoleTimer();
+ if(flow.timer?.status==="running"&&!nightRoleTimerInterval)startNightRoleTimerTicker();
+ if(!flow.timer)stopNightRoleTimerTicker();
  const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
 }
 function renderNightRoleTimer(){
