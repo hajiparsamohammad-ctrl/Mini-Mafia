@@ -565,7 +565,7 @@ function renderNightFlowUI(){
    (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+'</div>'+
    '<div class="night-flow-actions">'+(paused?'<button type="button" class="btn primary" data-night-resume="1">'+(lang==="fa"?"ادامه جریان شب":"Resume night flow")+'</button>':
     '<button type="button" class="btn quiet" data-night-pause="1">'+(lang==="fa"?"توقف جریان شب":"Pause night flow")+'</button><button type="button" class="btn quiet" data-night-skip="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"بدون اقدام / رد نقش":"Skip role")+'</button><button type="button" class="btn primary" data-night-next="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"ثبت و نقش بعدی ←":"Confirm & next →")+'</button>')+'</div>';
-  if(nightFlowBusy)nav.querySelectorAll('button:not([data-night-pause])').forEach(button=>button.disabled=true);
+  if(nightFlowBusy&&!paused)nav.querySelectorAll('button:not([data-night-pause])').forEach(button=>button.disabled=true);
  }else if(flow.status==="ready_to_resolve"){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"همهٔ نقش‌ها فراخوانی شدند.":"All scheduled roles have been called.")+'</strong><p>'+(lang==="fa"?"نتیجهٔ شب در حال جمع‌بندی است.":"Night results are ready to be resolved.")+'</p></div>';
   if(resolveButton){resolveButton.classList.remove("hidden");resolveButton.disabled=nightFlowBusy;}
@@ -975,7 +975,10 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
   }
   if(flowControl.dataset.nightResume!==undefined){
    const resumed=window.MiniMafiaNightScheduler.resumeSession(game.nightFlow);
-   if(resumed.ok){snapshot();game.nightFlow=resumed.session;save();renderNightFlowUI();maybeStartNightNarration()}
+   if(resumed.ok){
+    snapshot();game.nightFlow=resumed.session;save();renderNightFlowUI();
+    setTimeout(()=>{if(game?.phase==="night")maybeStartNightNarration()},550);
+   }
    return;
   }
  }
