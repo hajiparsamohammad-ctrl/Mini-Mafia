@@ -213,3 +213,47 @@ test("night flow persistence rejects a stale round snapshot", () => {
   const nextRound = { ...state, round: 2 };
   assert.equal(persistence.validateGame(nextRound).ok, false);
 });
+
+
+test("per-role timer starts, pauses, resumes and reports expiration deterministically", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  let session = scheduler.createSession(state);
+  const started = scheduler.startTimer(session, 45, 1000);
+  assert.equal(started.ok, true);
+  session = started.session;
+  assert.equal(scheduler.getTimerState(session, 11000).remainingMs, 35000);
+
+  const paused = scheduler.pauseTimer(session, 11000);
+  assert.equal(paused.ok, true);
+  session = paused.session;
+  assert.equal(session.timer.status, "paused");
+  assert.equal(scheduler.getTimerState(session, 50000).remainingMs, 35000);
+
+  const resumed = scheduler.resumeTimer(session, 50000);
+  assert.equal(resumed.ok, true);
+  session = resumed.session;
+  assert.equal(scheduler.getTimerState(session, 85000).remainingMs, 0);
+  assert.equal(scheduler.getTimerState(session, 85000).expired, true);
+});
+
+test("per-role timer is bound to the active role and clears when the role completes", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  let session = scheduler.createSession(state);
+  const started = scheduler.startTimer(session, 30, 100);
+  assert.equal(started.ok, true);
+  const completed = scheduler.completeStep(started.session, "classic_mafia", { targetId: "p2" }, "confirmed", 500);
+  assert.equal(completed.ok, true);
+  assert.equal(completed.session.timer, null);
+  assert.equal(scheduler.getActiveStep(completed.session).id, "classic_doctor");
+  assert.equal(scheduler.startTimer(completed.session, 4, 500).ok, false);
+});
+
+test("per-role timer rejects invalid duration and cannot resume for another active role", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  let session = scheduler.createSession(state);
+  assert.equal(scheduler.startTimer(session, 901, 0).ok, false);
+  const started = scheduler.startTimer(session, 60, 0);
+  const completed = scheduler.completeStep(started.session, "classic_mafia", {}, "confirmed", 1);
+  assert.equal(completed.ok, true);
+  assert.equal(scheduler.resumeTimer(completed.session, 2).ok, false);
+});
