@@ -715,11 +715,12 @@ test("Classic full round completes reveal, night, speaking, nomination, defense,
   assert.equal(tally.ok,true);
   assert.deepEqual(tally.leaders,["p1"]);
   const eliminated=voting.state.players.map(p=>p.id==="p1"?{...p,alive:false}:p);
-  const nextNight=engine.transitionPhase({...voting.state,players:eliminated,dayResultResolved:true},"night");
+  const nextNight=engine.transitionPhase({...voting.state,players:eliminated,dayResultResolved:true,nightFlow:{version:1,round:1,status:"resolved"}},"night");
   assert.equal(nextNight.ok,true);
   assert.equal(nextNight.state.round,2);
   assert.equal(nextNight.state.nightResolved,false);
   assert.equal(nextNight.state.speakerOrder,undefined);
+  assert.equal(Object.hasOwn(nextNight.state,"nightFlow"),false,"a new round must not reuse the previous night's scheduler session");
 });
 
 test("Face Change transfers Godfather role armor state with the role", () => {
