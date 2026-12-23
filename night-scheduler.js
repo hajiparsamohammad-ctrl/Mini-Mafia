@@ -138,6 +138,69 @@
     return { ok: true, automated: true, steps };
   }
 
+  function getTimerState(session, now = Date.now()) {
+    const timer = session && session.timer;
+    if (!timer) return { active: false, remainingMs: 0, expired: false, status: "stopped" };
+    if (!Number.isFinite(now)) now = Date.now();
+    let remainingMs = Math.max(0, Number(timer.remainingMs) || 0);
+    if (timer.status === "running") {
+      const elapsed = Math.max(0, now - Number(timer.startedAt || now));
+      remainingMs = Math.max(0, remainingMs - elapsed);
+    }
+    return {
+      active: timer.status === "running" || timer.status === "paused",
+      remainingMs,
+      expired: remainingMs === 0 && timer.status !== "stopped",
+      status: remainingMs === 0 && timer.status === "running" ? "expired" : timer.status,
+      stepId: timer.stepId,
+      durationMs: timer.durationMs
+    };
+  }
+
+  function startTimer(session, durationSeconds, now = Date.now()) {
+    const active = getActiveStep(session);
+    if (!session || session.status !== "running" || !active) {
+      return { ok: false, error: "برای این مرحله تایمر فعالی وجود ندارد." };
+    }
+    if (!Number.isInteger(durationSeconds) || durationSeconds < 5 || durationSeconds > 900) {
+      return { ok: false, error: "مدت تایمر باید بین ۵ تا ۹۰۰ ثانیه باشد." };
+    }
+    const next = clone(session);
+    const durationMs = durationSeconds * 1000;
+    next.timer = { stepId: active.id, durationMs, remainingMs: durationMs, startedAt: Number.isFinite(now) ? now : Date.now(), status: "running" };
+    return { ok: true, session: next, timer: getTimerState(next, now) };
+  }
+
+  function pauseTimer(session, now = Date.now()) {
+    if (!session || !session.timer || session.timer.status !== "running") {
+      return { ok: false, error: "تایمر در حال اجرا نیست." };
+    }
+    const state = getTimerState(session, now);
+    const next = clone(session);
+    next.timer.remainingMs = state.remainingMs;
+    next.timer.status = state.expired ? "expired" : "paused";
+    next.timer.startedAt = null;
+    return { ok: true, session: next, timer: getTimerState(next, now) };
+  }
+
+  function resumeTimer(session, now = Date.now()) {
+    if (!session || !session.timer || session.timer.status !== "paused" ||
+        session.status !== "running" || getActiveStep(session)?.id !== session.timer.stepId) {
+      return { ok: false, error: "تایمر این مرحله قابل ادامه‌دادن نیست." };
+    }
+    const next = clone(session);
+    next.timer.startedAt = Number.isFinite(now) ? now : Date.now();
+    next.timer.status = "running";
+    return { ok: true, session: next, timer: getTimerState(next, now) };
+  }
+
+  function stopTimer(session) {
+    if (!session) return { ok: false, error: "وضعیت زمان‌بند معتبر نیست." };
+    const next = clone(session);
+    next.timer = null;
+    return { ok: true, session: next };
+  }
+
   function createSession(state) {
     const plan = buildNightPlan(state);
     if (!plan.ok) return plan;
