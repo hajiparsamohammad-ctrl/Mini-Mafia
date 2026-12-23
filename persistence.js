@@ -75,12 +75,18 @@
         if (!slot || typeof slot.roleId !== "string" || slotIds.has(slot.roleId) ||
             !Number.isInteger(slot.count) || slot.count < 1 ||
             !slot.role || slot.role.id !== slot.roleId ||
+            typeof slot.role.name !== "string" || !slot.role.name.trim() ||
             !["town", "mafia", "independent"].includes(slot.role.team)) {
           return { ok: false, error: "Custom scenario role slots are invalid." };
         }
         slotIds.add(slot.roleId);
         fixedCount += slot.count;
         expectedCounts.set(slot.roleId, slot.count);
+      }
+      const scenarioFactions = new Set(snapshot.roleSlots.map(slot => slot.role.team));
+      if (scenarioFactions.size !== snapshot.factions.length ||
+          snapshot.factions.some(team => !scenarioFactions.has(team))) {
+        return { ok: false, error: "Custom scenario faction list does not match its role slots." };
       }
       if (fixedCount > snapshot.minPlayers || snapshot.minPlayers < 5 || snapshot.maxPlayers > 59 ||
           snapshot.minPlayers > snapshot.maxPlayers ||

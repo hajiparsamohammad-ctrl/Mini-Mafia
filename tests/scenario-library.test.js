@@ -217,7 +217,8 @@ test("custom scenario validators reject incorrect role counts even when every ro
     fillerRoleId: ""
   });
   const state = makeState(saved.scenario, scenarios.buildDeck(saved.scenario.id, 5));
-  state.players[0].role = { ...state.players[1].role };
+  const mafiaRole = state.players.find(player => player.role.team === "mafia").role;
+  state.players[0].role = { ...mafiaRole };
   assert.equal(global.MiniMafiaEngine.validateGameState(state).ok, false);
   assert.equal(global.MiniMafiaPersistence.validateGame(state).ok, false);
 });
