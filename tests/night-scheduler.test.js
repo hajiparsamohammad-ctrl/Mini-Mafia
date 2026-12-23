@@ -257,3 +257,28 @@ test("per-role timer rejects invalid duration and cannot resume for another acti
   assert.equal(completed.ok, true);
   assert.equal(scheduler.resumeTimer(completed.session, 2).ok, false);
 });
+
+
+test("Zodiac guided night plan calls living active roles in scenario order", () => {
+  const state = game("zodiac", [
+    player("mafia", "al_capone", "mafia"),
+    player("z", "zodiac", "independent"),
+    player("d", "doctor", "town"),
+    player("det", "detective", "town", {
+      role: { id: "detective", name: "detective", team: "town", uses: { investigate: 1 } },
+      abilityUses: { investigate: 1 }
+    }),
+    player("o", "ocean", "town", {
+      role: { id: "ocean", name: "ocean", team: "town", uses: { form_alliance: 2 } }
+    }),
+    player("dead", "doctor", "town", { alive: false }),
+    player("blocked", "magician", "mafia", { handcuffedUntilRound: 1 })
+  ]);
+  const plan = scheduler.buildNightPlan(state);
+  assert.equal(plan.ok, true);
+  assert.equal(plan.automated, true);
+  assert.deepEqual(plan.steps.map(step => step.id), [
+    "zodiac_mafia_team", "zodiac_independent", "zodiac_doctor", "zodiac_ocean"
+  ]);
+  assert.deepEqual(plan.steps[0].roleIds, ["mafia"]);
+});
