@@ -545,6 +545,35 @@
           (snapshot.factions.length !== 2 || !snapshot.factions.includes("town") || !snapshot.factions.includes("mafia"))) {
         return { ok: false, error: "Custom scenario winner rule is incompatible with its factions." };
       }
+      if (state.customNightRound !== undefined &&
+          (!Number.isInteger(state.customNightRound) || state.customNightRound < 1)) {
+        return { ok: false, error: "Custom night round marker is invalid." };
+      }
+      if (state.customNightActions !== undefined) {
+        if (!Array.isArray(state.customNightActions)) return { ok: false, error: "Custom night schedule is invalid." };
+        const actionIds = new Set();
+        for (const action of state.customNightActions) {
+          if (!action || typeof action.id !== "string" || actionIds.has(action.id) ||
+              typeof action.roleId !== "string" || typeof action.roleName !== "string" ||
+              !Number.isInteger(action.order) || !Array.isArray(action.playerIds) ||
+              !action.playerIds.length || !Array.isArray(action.abilityIds) ||
+              !action.abilityIds.length || action.execution !== "manual" ||
+              !["pending", "confirmed", "skipped"].includes(action.status)) {
+            return { ok: false, error: "Custom night schedule entry is invalid." };
+          }
+          const definition = snapshot.roleSlots.find(slot => slot.roleId === action.roleId)?.role ||
+            (snapshot.fillerRoleId === action.roleId ? snapshot.fillerRole : null);
+          if (!definition || !Array.isArray(definition.abilities) ||
+              action.abilityIds.some(id => !definition.abilities.includes(id)) ||
+              action.playerIds.some(id => {
+                const player = state.players.find(item => item.id === id);
+                return !ids.has(id) || !player || player.role.id !== action.roleId;
+              })) {
+            return { ok: false, error: "Custom night schedule entry is invalid." };
+          }
+          actionIds.add(action.id);
+        }
+      }
       const roleDefinitions = new Map(snapshot.roleSlots.map(slot => [slot.roleId, slot.role]));
       if (snapshot.fillerRoleId && snapshot.fillerRole &&
           !roleDefinitions.has(snapshot.fillerRoleId)) roleDefinitions.set(snapshot.fillerRoleId, snapshot.fillerRole);
@@ -724,6 +753,61 @@
     return { ok: true, counts, leaders, maxVotes, totalValidVotes };
   }
 
+
+  function buildCustomNightSchedule(players, scenarioSnapshot, round) {
+    if (!Array.isArray(players) || !scenarioSnapshot || !Array.isArray(scenarioSnapshot.nightOrder)) return [];
+    const roleDefinitions = new Map((scenarioSnapshot.roleSlots || []).map(slot => [slot.roleId, slot.role]));
+    if (scenarioSnapshot.fillerRoleId && scenarioSnapshot.fillerRole &&
+        !roleDefinitions.has(scenarioSnapshot.fillerRoleId)) {
+      roleDefinitions.set(scenarioSnapshot.fillerRoleId, scenarioSnapshot.fillerRole);
+    }
+    return scenarioSnapshot.nightOrder
+      .slice()
+      .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+      .map(step => {
+        const definition = roleDefinitions.get(step.roleId);
+        if (!definition) return null;
+        const abilityIds = (Array.isArray(definition.abilities) ? definition.abilities : [])
+          .filter(id => typeof id === "string" && !["passive", "event_triggered"].includes(id));
+        const actors = players.filter(player => player && player.alive && player.role &&
+          player.role.id === step.roleId);
+        if (!actors.length || !abilityIds.length) return null;
+        return {
+          id: String(step.roleId) + ":" + String(Number.isInteger(round) ? round : 1),
+          roleId: step.roleId,
+          roleName: definition.name,
+          order: Number(step.order || 0),
+          playerIds: actors.map(player => player.id),
+          abilityIds,
+          execution: "manual",
+          status: "pending"
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function advanceCustomNightAction(state, status) {
+    if (!state || state.scenario !== "custom" || state.phase !== "night") {
+      return { ok: false, error: "Custom night actions can only advance during a custom night." };
+    }
+    if (!["confirmed", "skipped"].includes(status)) {
+      return { ok: false, error: "Custom night action status is invalid." };
+    }
+    if (!Array.isArray(state.customNightActions)) {
+      return { ok: false, error: "Custom night schedule has not been initialized." };
+    }
+    const index = state.customNightActions.findIndex(step => step && step.status === "pending");
+    if (index < 0) return { ok: false, error: "No pending custom night action remains." };
+    const next = JSON.parse(JSON.stringify(state));
+    next.customNightActions[index].status = status;
+    return {
+      ok: true,
+      state: next,
+      step: JSON.parse(JSON.stringify(next.customNightActions[index])),
+      remaining: next.customNightActions.filter(step => step.status === "pending").length
+    };
+  }
+
   root.MiniMafiaEngine = Object.freeze({
     getScenario,
     buildClassicDeck,
@@ -742,6 +826,8 @@
     validateGameState,
     transitionPhase,
     tallyVotes,
-    advanceSpeaker
+    advanceSpeaker,
+    buildCustomNightSchedule,
+    advanceCustomNightAction
   });
 })(typeof window !== "undefined" ? window : globalThis);

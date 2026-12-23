@@ -215,8 +215,16 @@ function renderBoard(){
  $("roundCount").textContent=game.round;
  $("boardTitle").textContent=isLastMove?(lang==="fa"?"کارت حرکت آخر":"Last move"):((isNight?tr("night"):tr("day"))+" "+game.round);
  const hasAutomatedNight=game.scenario==="godfather"||game.scenario==="classic";
- $("nightResult").classList.toggle("hidden",!isNight||hasAutomatedNight);
- $("nightActionsPanel").classList.toggle("hidden",!isNight||!hasAutomatedNight||(game.scenario==="godfather"&&game.nightResolved));
+ const isCustomNight=game.scenario==="custom";
+ let customScheduleChanged=false;
+ if(isNight&&isCustomNight&&(game.customNightRound!==game.round||!Array.isArray(game.customNightActions))){
+  game.customNightActions=window.MiniMafiaEngine.buildCustomNightSchedule(game.players,game.scenarioSnapshot,game.round);
+  game.customNightRound=game.round;
+  customScheduleChanged=true;
+ }
+ const customNightComplete=isCustomNight&&Array.isArray(game.customNightActions)&&game.customNightActions.every(step=>step.status!=="pending");
+ $("nightResult").classList.toggle("hidden",!isNight||hasAutomatedNight||(isCustomNight&&(!customNightComplete||game.nightResolved)));
+ $("nightActionsPanel").classList.toggle("hidden",!isNight||(!hasAutomatedNight&&!isCustomNight)||(game.scenario==="godfather"&&game.nightResolved)||(isCustomNight&&game.nightResolved));
  $("votingPanel").classList.toggle("hidden",game.phase!=="voting");
  $("dayActionsPanel").classList.toggle("hidden",!isDayFlow);
  $("speakerPanel").classList.toggle("hidden",!isDiscussion);
@@ -246,10 +254,11 @@ function renderBoard(){
  else setNarration(tr("voteStart"));
  const target=$("nightTarget");
  target.innerHTML='<option value="">'+tr("noElimination")+'</option>'+game.players.filter(p=>p.alive).map(p=>'<option value="'+game.players.indexOf(p)+'">'+esc(p.name)+'</option>').join("");
- if(isNight&&hasAutomatedNight)renderNightActions();
+ if(isNight&&(hasAutomatedNight||isCustomNight))renderNightActions();
  else if(!isNight)$("nightActionsPanel").innerHTML="";
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();
  if(game.phase==="voting")renderVotes();
+ if(customScheduleChanged)save();
  renderGame();
 }
 
@@ -452,8 +461,36 @@ function resolveZodiacChaos(){
 function roleAlive(id){return game.players.some(p=>p.alive&&p.role.id===id)}
 function selectOptions(players,includeDead=false,excludeId=null){return players.filter(p=>(includeDead||p.alive)&&p.id!==excludeId).map(p=>'<option value="'+esc(p.id)+'">'+p.seat+'. '+esc(p.name)+(p.alive?'':' · '+(lang==='fa'?'خارج‌شده':'Out'))+'</option>').join('')}
 function nightSelect(id,label,players,includeDead=false,excludeId=null){return '<label class="field"><span>'+label+'</span><select id="'+id+'"><option value="">'+(lang==='fa'?'بدون انتخاب':'No selection')+'</option>'+selectOptions(players,includeDead,excludeId)+'</select></label>'}
+
+function resolveCustomNightAction(status){
+ const result=window.MiniMafiaEngine.advanceCustomNightAction(game,status);
+ if(!result.ok){toast(result.error);return}
+ snapshot();
+ game=result.state;
+ const step=result.step;
+ const label=status==="confirmed"?"اجرای دستی ثبت شد":"مرحله بدون اقدام رد شد";
+ log(lang==="fa"?(step.roleName+" — "+label+"."):(step.roleName+" — "+(status==="confirmed"?"Manual execution confirmed.":"Step skipped.")));
+ save();renderBoard();
+ toast(lang==="fa"?(status==="confirmed"?"اجرای دستی این نقش ثبت شد.":"این مرحله رد شد."):(status==="confirmed"?"Manual role action recorded.":"Role step skipped."));
+}
+function renderCustomNightActions(){
+ const panel=$("nightActionsPanel"),steps=game.customNightActions||[];
+ const pending=steps.find(step=>step.status==="pending");
+ const total=steps.length,done=steps.filter(step=>step.status!=="pending").length;
+ const statusLabel=status=>status==="confirmed"?(lang==="fa"?"انجام‌شده":"Confirmed"):status==="skipped"?(lang==="fa"?"ردشده":"Skipped"):(lang==="fa"?"در انتظار":"Pending");
+ const timeline=steps.map((step,index)=>{
+  const actors=step.playerIds.map(id=>game.players.find(player=>player.id===id)).filter(Boolean).map(player=>player.name).join("، ");
+  const abilities=step.abilityIds.map(roleAbilityLabel).join("، ");
+  return '<li class="custom-night-step '+esc(step.status)+'"><span class="custom-night-step-index">'+(index+1)+'</span><div class="custom-night-step-copy"><b>'+esc(step.roleName)+'</b><small>'+esc(actors)+'</small><small>'+esc(abilities)+'</small></div><span class="custom-night-step-status">'+statusLabel(step.status)+'</span></li>';
+ }).join("");
+ const current=pending?'<article class="custom-night-current"><p class="eyebrow">'+(lang==="fa"?"نوبت فعلی":"CURRENT ROLE")+'</p><h3>'+esc(pending.roleName)+'</h3><p>'+(lang==="fa"?"بازیکنان دارای این نقش: ":"Players with this role: ")+esc(pending.playerIds.map(id=>game.players.find(player=>player.id===id)?.name||"").filter(Boolean).join("، "))+'</p><p class="custom-night-abilities">'+esc(pending.abilityIds.map(roleAbilityLabel).join("، "))+'</p><p class="fineprint">'+(lang==="fa"?"این توانایی‌ها توسط موتور اجرا نمی‌شوند؛ گرداننده عملیات را طبق قوانین سناریو انجام می‌دهد و سپس نتیجه را ثبت می‌کند.":"These abilities are not executed by the engine. The moderator performs them under the scenario rules, then records the step.")+'</p><div class="custom-night-actions"><button type="button" class="btn primary" data-custom-night-action="confirmed">'+(lang==="fa"?"ثبت انجام عملیات":"Confirm manual action")+'</button><button type="button" class="btn quiet" data-custom-night-action="skipped">'+(lang==="fa"?"رد این مرحله":"Skip this step")+'</button></div></article>':
+ '<div class="custom-night-complete"><strong>'+(lang==="fa"?"ترتیب فراخوانی نقش‌ها کامل شد.":"All role calls are complete.")+'</strong><p>'+(lang==="fa"?"اکنون نتیجهٔ شب را در بخش زیر ثبت کن.":"Record the night outcome below.")+'</p></div>';
+ panel.innerHTML='<div class="custom-night-scheduler"><div class="custom-night-head"><div><p class="eyebrow">CUSTOM NIGHT SCHEDULER</p><h3>'+(lang==="fa"?"ترتیب عملیات شب":"Night action order")+'</h3></div><span class="custom-night-progress">'+done+'/'+total+'</span></div><ol class="custom-night-timeline">'+(timeline||'<li class="custom-night-empty">'+(lang==="fa"?"هیچ نقش زنده‌ای عملیات شبانهٔ فعال ندارد.":"No living role has an active night action.")+'</li>')+'</ol>'+current+'</div>';
+}
+
 function renderNightActions(){
  const alive=game.players.filter(p=>p.alive), dead=game.players.filter(p=>!p.alive);
+ if(game.scenario==="custom"){renderCustomNightActions();return}
  if(game.scenario==="classic"){
   const fa=lang==="fa";
   if(game.nightResolved){
@@ -679,6 +716,7 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
  const value=$("nightTarget").value;
  if(game.scenario==="custom"){
   if(game.nightResolved){toast(lang==="fa"?"نتیجهٔ شب قبلاً ثبت شده است.":"Night result already recorded.");return}
+  if((game.customNightActions||[]).some(step=>step.status==="pending")){toast(lang==="fa"?"ابتدا فراخوانی همهٔ نقش‌های شب را کامل کن.":"Complete every scheduled role call first.");return}
   snapshot();game.nightResolved=true;
   if(value!==""){const index=Number(value),target=game.players[index];if(!target||!target.alive){undoStack.pop();game.nightResolved=false;toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid target.");return}eliminate(index,"night",true)}
   else{log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");save();renderBoard()}
@@ -686,6 +724,8 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
  }
  if(value!=="")eliminate(Number(value),"night");else toast(tr("noElimination"));
 });$("nightActionsPanel").addEventListener("click",e=>{
+ const action=e.target.closest("[data-custom-night-action]");
+ if(action){resolveCustomNightAction(action.dataset.customNightAction);return}
  if(e.target.id==="resolveNightBtn")resolveNightActions();
  if(e.target.id==="viewDetectiveReport")$("detectiveReportResult")?.classList.toggle("hidden");
 });$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);

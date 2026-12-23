@@ -222,3 +222,68 @@ test("custom scenario validators reject incorrect role counts even when every ro
   assert.equal(global.MiniMafiaEngine.validateGameState(state).ok, false);
   assert.equal(global.MiniMafiaPersistence.validateGame(state).ok, false);
 });
+
+
+test("custom night scheduler follows role order, skips passive-only roles, and gates progression", async () => {
+  let town = await createRole("شهروند منفعل", "town");
+  let mafia = await createRole("مافیای شب", "mafia");
+  const townSaved = await roles.save({
+    ...town, nightOrder: 30,
+    abilities: [{ id: "passive", uses: 0, execution: "manual" }]
+  });
+  const mafiaSaved = await roles.save({
+    ...mafia, nightOrder: 10,
+    abilities: [{ id: "investigate", uses: 1, execution: "manual" }]
+  });
+  town = townSaved.role;
+  mafia = mafiaSaved.role;
+  const saved = scenarios.save({
+    name: "Night scheduler", description: "Test ordered moderator-managed role calls.",
+    minPlayers: 5, maxPlayers: 5, recommendedPlayers: 5,
+    winnerRule: "mafia_parity",
+    roleSlots: [{ roleId: town.id, count: 3 }, { roleId: mafia.id, count: 2 }],
+    fillerRoleId: ""
+  });
+  const deck = scenarios.buildDeck(saved.scenario.id, 5);
+  const state = makeState(saved.scenario, deck);
+  state.phase = "night";
+  state.customNightRound = 1;
+  state.customNightActions = global.MiniMafiaEngine.buildCustomNightSchedule(state.players, saved.scenario, 1);
+  assert.equal(state.customNightActions.length, 1);
+  assert.equal(state.customNightActions[0].roleId, mafia.id);
+  assert.equal(state.customNightActions[0].status, "pending");
+  assert.deepEqual(global.MiniMafiaEngine.validateGameState(state), { ok: true });
+  assert.deepEqual(global.MiniMafiaPersistence.validateGame(state), { ok: true });
+
+  const completed = global.MiniMafiaEngine.advanceCustomNightAction(state, "confirmed");
+  assert.equal(completed.ok, true);
+  assert.equal(completed.remaining, 0);
+  assert.equal(completed.state.customNightActions[0].status, "confirmed");
+  assert.equal(global.MiniMafiaEngine.advanceCustomNightAction(completed.state, "skipped").ok, false);
+  assert.equal(global.MiniMafiaEngine.advanceCustomNightAction(state, "automatic").ok, false);
+});
+
+test("custom night scheduler creates a fresh ordered plan for living players on each round", async () => {
+  const townBase = await createRole("شهروند نوبتی", "town");
+  const mafiaBase = await createRole("مافیای نوبتی", "mafia");
+  const town = (await roles.save({ ...townBase, nightOrder: 40 })).role;
+  const mafia = (await roles.save({ ...mafiaBase, nightOrder: 10 })).role;
+  const saved = scenarios.save({
+    name: "Round scheduler", description: "Only living assigned role holders are called each round.",
+    minPlayers: 5, maxPlayers: 5, recommendedPlayers: 5,
+    winnerRule: "mafia_parity",
+    roleSlots: [{ roleId: town.id, count: 3 }, { roleId: mafia.id, count: 2 }],
+    fillerRoleId: ""
+  });
+  const deck = scenarios.buildDeck(saved.scenario.id, 5);
+  const players = deck.map((role,index)=>({
+    id:"q"+(index+1),name:"Seat "+(index+1),seat:index+1,role:{...role},alive:true
+  }));
+  const firstMafia = players.find(player=>player.role.id===mafia.id);
+  firstMafia.alive = false;
+  const schedule = global.MiniMafiaEngine.buildCustomNightSchedule(players,saved.scenario,4);
+  assert.equal(schedule.length,2);
+  assert.equal(schedule[0].id,mafia.id+":4");
+  assert.equal(schedule[0].playerIds.length,1);
+  assert.equal(schedule[1].id,town.id+":4");
+});

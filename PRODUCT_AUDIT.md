@@ -89,3 +89,39 @@ Work remains isolated to `rebuild/mafia-plus-base`. Preserve the existing engine
 - **Needs Manual QA:** automated checks are insufficient to establish real-device/browser behavior.
 
 The status of each milestone must be updated only after code and corresponding tests exist. A visual control alone is not evidence that an engine capability is complete.
+
+
+## 7. Implementation status update — 2026-12-23
+
+The following work was committed to the development branch after the initial audit. These are scoped implementation claims, not a declaration that the full product brief is complete.
+
+| Capability | Status | Evidence / boundary |
+|---|---|---|
+| Product and repository audit | **Complete** | This audit; reference screenshots reviewed and current branch recorded. |
+| Custom character metadata and CRUD | **Complete** | Role library module; schema validation and Node tests. |
+| Custom character artwork | **Partially Implemented** | PNG/JPEG/WebP Blobs stored in IndexedDB, 5 MiB limit; browser/device QA still needed. |
+| Ability catalog and capability disclosure | **Partially Implemented** | Ability metadata is structured; unimplemented behavior is explicitly marked moderator-managed. |
+| Custom scenario composer | **Complete** | Role slots, per-scenario 5–59 limits, filler role, validation, and scenario editing. |
+| Role distribution for custom scenarios | **Complete** | Random/manual deck distribution feeds the existing game state; engine and persistence validate exact role counts. |
+| Immutable scenario/role snapshot | **Complete** | Snapshot copied into the active game; later catalog edits do not rewrite the active game's stored role definitions. |
+| Custom night call scheduler | **Partially Implemented** | Per-round ordered schedule, pending/confirmed/skipped steps, saved/validated progression. Moderator performs ability effects manually. |
+| Custom night resolution | **Partially Implemented** | Moderator records one night elimination or no elimination after calls; there is no general conflict pipeline. |
+| Built-in Classic and Godfather engine paths | **Existing / preserved** | Baseline tests continue to run; changes are additive to custom-scenario support. |
+| Zodiac night role automation | **Not Implemented** | Role-specific actions remain moderator-managed. |
+| General custom Ability Registry execution | **Not Implemented** | No user-authored code execution; no automatic custom ability effects. |
+| Custom resolution/conflict pipeline | **Not Implemented** | No generic resolution ordering for protection, blocking, recruitment, revival, or simultaneous actions. |
+| Full premium redesign of every screen | **Partially Implemented** | Character and scenario areas added with responsive styling; home/navigation, all detail flows, and full game-stage visual redesign remain. |
+| Host-player mode with separate-device privacy | **Not Implemented** | Current pass-and-play remains single-device; it is not a secure multiplayer session. |
+| Browser/mobile end-to-end testing | **Needs Manual QA** | CI is syntax + Node unit tests + manifest/required-file checks, not Playwright or device QA. |
+| Release / deployment | **Not Performed** | No deployment or publication was performed. |
+
+### Commits and CI
+
+- Audit: 7c8ccfc644e3f9817a7b7fc096f2ad1490c4fc6b.
+- Character library: f80d5a2813c472e3fc1d3bc1ac5149daeb61177d — CI run #126 succeeded.
+- Custom scenario composer: b1ff71ad80f3f714b4328968d75a3c5aae0c6092 — initial CI run #127 exposed a validation omission; that commit is superseded by the fixes below.
+- Validation hardening: 66b140bdefe6af11b4d18ac84220fbd46d49059a — initial CI run #128 exposed a faulty test fixture; corrected below.
+- Scenario validation and test correction: 18aa7bedda984a6eeef7919b599395a719476abb — CI run #129 succeeded, including all 80 tests at that point.
+- Ordered custom-night scheduler is a subsequent increment; its CI result must be recorded only after the workflow completes.
+
+The branch remains separate from main. No product release or deployment is implied by these commits.

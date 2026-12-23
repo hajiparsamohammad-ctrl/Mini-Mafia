@@ -66,7 +66,7 @@ The first custom-character milestone is now implemented on `rebuild/mafia-plus-b
 - Store role artwork as image Blobs in IndexedDB (PNG/JPEG/WebP, maximum 5 MiB); only small role metadata remains in localStorage.
 - The PWA shell cache includes the new role-library module.
 
-**Current boundary:** custom characters can be composed into custom scenarios and distributed in a live game. The custom night workflow currently records a moderator-entered result (one elimination or no elimination); custom role abilities are not automatically executed and remain moderator-managed.
+**Current boundary:** custom characters can be composed into custom scenarios and distributed in a live game. The custom-night scheduler calls living roles with non-passive abilities in the scenario's configured order. The moderator confirms or skips each call, then records the night result (one elimination or no elimination). Ability effects themselves are not automatically executed and remain moderator-managed.
 
 
 ## Custom scenario composer update — 2026-12-23
@@ -78,7 +78,18 @@ Custom scenarios can now be created from the custom character library:
 - Choose an optional filler role to scale a composition within the selected range.
 - Select an automatic Town/Mafia parity winner rule only for exactly those two factions, or require the moderator to select the winner for other faction combinations.
 - Scenario records include role-definition snapshots. Starting a game copies the scenario snapshot into that game's state, so later character/scenario edits do not rewrite an active game.
-- Custom night progression currently uses a moderator-entered night result (one elimination or no elimination). Custom character abilities and per-role night actions are **not automatically executed**; their order is presented as a manual moderator guide.
+- Custom night uses a persisted ordered scheduler for living role holders with non-passive abilities. Each role call must be explicitly confirmed as manually performed or skipped before the moderator records the night result.
+- Custom role abilities and their effects are **not automatically executed**; the scheduler orchestrates and records manual moderator calls only.
 - The existing built-in Classic and Godfather engine paths remain intact. Zodiac and custom-role automation are not represented as fully automated.
 
-The CI suite validates the custom-role and custom-scenario data models and the existing engine/persistence tests. Browser IndexedDB, image selection, responsive layout, and complete game playthrough still require manual/browser QA.
+The CI suite validates custom-role and custom-scenario data models, the custom-night scheduler, role distribution and persistence snapshots, and the existing engine/persistence tests. Browser IndexedDB, image selection, responsive layout, and complete game playthrough still require manual/browser QA.
+
+
+## Ordered custom-night scheduler update — 2026-12-23
+
+- A per-round schedule is derived from the scenario snapshot's configured night order.
+- Only living players assigned to roles with non-passive registered abilities are included.
+- Every call has an explicit pending, confirmed, or skipped state; only the first pending call can be advanced.
+- The scheduler state is saved with the game and validated against role IDs, player assignments, ability IDs, and the frozen scenario snapshot.
+- The moderator must finish or skip all scheduled calls before the night can be resolved.
+- **Not automatic:** no custom ability effect is applied by the engine. A moderator still performs the ability according to the scenario rules and records the call. Target selection, protection/attack conflict resolution, blocking/recruitment/revival effects, and general custom ability execution remain future engine work.

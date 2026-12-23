@@ -126,6 +126,35 @@
           [...expectedCounts].some(([id, count]) => actualCounts.get(id) !== count)) {
         return { ok: false, error: "Player role distribution does not match the custom scenario snapshot." };
       }
+      if (game.customNightRound !== undefined &&
+          (!Number.isInteger(game.customNightRound) || game.customNightRound < 1)) {
+        return { ok: false, error: "Custom night round marker is invalid." };
+      }
+      if (game.customNightActions !== undefined) {
+        if (!Array.isArray(game.customNightActions)) return { ok: false, error: "Custom night schedule is invalid." };
+        const actionIds = new Set();
+        for (const action of game.customNightActions) {
+          if (!action || typeof action.id !== "string" || actionIds.has(action.id) ||
+              typeof action.roleId !== "string" || typeof action.roleName !== "string" ||
+              !Number.isInteger(action.order) || !Array.isArray(action.playerIds) ||
+              !action.playerIds.length || !Array.isArray(action.abilityIds) ||
+              !action.abilityIds.length || action.execution !== "manual" ||
+              !["pending", "confirmed", "skipped"].includes(action.status)) {
+            return { ok: false, error: "Custom night schedule entry is invalid." };
+          }
+          const definition = snapshot.roleSlots.find(slot => slot.roleId === action.roleId)?.role ||
+            (snapshot.fillerRoleId === action.roleId ? snapshot.fillerRole : null);
+          if (!definition || !Array.isArray(definition.abilities) ||
+              action.abilityIds.some(id => !definition.abilities.includes(id)) ||
+              action.playerIds.some(id => {
+                const player = game.players.find(item => item.id === id);
+                return !ids.has(id) || !player || player.role.id !== action.roleId;
+              })) {
+            return { ok: false, error: "Custom night schedule entry is invalid." };
+          }
+          actionIds.add(action.id);
+        }
+      }
     }
     if (game.kanePendingElimination !== undefined && game.kanePendingElimination !== null) {
       const pending = game.kanePendingElimination;
