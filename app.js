@@ -890,6 +890,7 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
   snapshot();game.nightResolved=true;
   if(value!==""){const index=Number(value),target=game.players[index];if(!target||!target.alive){undoStack.pop();game.nightResolved=false;toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid target.");return}eliminate(index,"night",true)}
   else{log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");save();renderBoard()}
+  if(game.phase==="night"&&!game.winner)announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");
   return;
  }
  if(value!=="")eliminate(Number(value),"night");else toast(tr("noElimination"));
