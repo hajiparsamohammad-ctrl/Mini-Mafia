@@ -163,7 +163,7 @@
   }
 
   function getActiveStep(session) {
-    if (!session || session.status !== "running") return null;
+    if (!session || !["running", "paused"].includes(session.status)) return null;
     return session.steps[session.currentIndex] || null;
   }
 
@@ -172,7 +172,7 @@
       return { ok: false, error: "وضعیت مرحله شب معتبر نیست." };
     }
     const active = getActiveStep(session);
-    if (!active || active.id !== stepId || active.status !== "pending") {
+    if (!session || session.status !== "running" || !active || active.id !== stepId || active.status !== "pending") {
       return { ok: false, error: "این مرحله نوبت فعال شب نیست." };
     }
     const next = clone(session);
@@ -228,6 +228,20 @@
     return { ok: true, session: created, created: true };
   }
 
+  function pauseSession(session) {
+    if (!session || session.status !== "running") return { ok: false, error: "زمان‌بند شب در حال اجرا نیست." };
+    const next = clone(session);
+    next.status = "paused";
+    return { ok: true, session: next };
+  }
+
+  function resumeSession(session) {
+    if (!session || session.status !== "paused") return { ok: false, error: "زمان‌بند شب متوقف نشده است." };
+    const next = clone(session);
+    next.status = next.currentIndex >= next.steps.length ? "ready_to_resolve" : "running";
+    return { ok: true, session: next };
+  }
+
   function markResolved(session, now = Date.now()) {
     if (!session || session.status !== "ready_to_resolve") {
       return { ok: false, error: "تمام مراحل شب هنوز تکمیل نشده‌اند." };
@@ -245,6 +259,8 @@
     ensureSession,
     getActiveStep,
     completeStep,
+    pauseSession,
+    resumeSession,
     validateSession,
     markResolved
   });
