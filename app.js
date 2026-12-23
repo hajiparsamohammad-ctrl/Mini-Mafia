@@ -843,6 +843,36 @@ function renderNightReport(){
  if(report.revived.length)lines.push('<li><b>↗</b><span>'+(lang==="fa"?"بازگشته به بازی: ":"Returned: ")+report.revived.map(esc).join("، ")+'</span></li>');
  panel.innerHTML='<div class="night-report-head"><div><p class="eyebrow">'+(lang==="fa"?"گزارش صبحگاهی":"DAYBREAK REPORT")+'</p><h3>'+(lang==="fa"?"اتفاقات شب "+report.round:"Night "+report.round+" results")+'</h3></div><span>☀</span></div><ul>'+lines.join("")+'</ul><p class="night-report-foot">'+(lang==="fa"?"این گزارش فقط رویدادهای عمومی را نمایش می‌دهد؛ استعلام‌های محرمانه برای گرداننده محفوظ می‌مانند.":"This report shows public events only; private investigations remain hidden from players.")+'</p>';
 }
+function resolveManualNightOutcome(scenario){
+ if(!game||game.phase!=="night"||game.nightResolved)return;
+ if(scenario==="custom"&&(game.customNightActions||[]).some(step=>step.status==="pending")){
+  toast(lang==="fa"?"ابتدا فراخوانی همهٔ نقش‌های شب را کامل کن.":"Complete every scheduled role call first.");return;
+ }
+ if(scenario==="zodiac"&&game.nightFlow&&game.nightFlow.status!=="ready_to_resolve"){
+  toast(lang==="fa"?"ابتدا فراخوانی نقش‌های شب را کامل کن.":"Complete the guided night role calls first.");return;
+ }
+ const value=$("nightTarget")?.value||"",events=[];
+ snapshot();
+ if(value!==""){
+  const index=Number(value),target=game.players[index];
+  if(!Number.isInteger(index)||!target||!target.alive){undoStack.pop();toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid night target.");return}
+  target.alive=false;target.eliminatedRound=game.round;target.eliminationPhase="night";
+  target.eliminationSource=scenario==="zodiac"?"zodiac_moderator":"custom_moderator";target.vote=null;
+  events.push({type:"eliminated",targetId:target.id});
+  log(lang==="fa"?target.name+" در شب از بازی خارج شد.":target.name+" was eliminated at night.");
+ }else{
+  log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");
+ }
+ game.nightResolved=true;
+ game.lastNightReport=buildPublicNightReport(events,game.players,game.round);
+ if(game.nightFlow&&game.nightFlow.status==="ready_to_resolve"){
+  const resolved=window.MiniMafiaNightScheduler.markResolved(game.nightFlow);
+  if(resolved.ok)game.nightFlow=resolved.session;
+ }
+ const winner=checkWinner();
+ if(winner){game.winner=winner;save();showWinner();return}
+ save();renderBoard();toast(lang==="fa"?"نتیجهٔ شب ثبت شد؛ با شروع روز گزارش اعلام می‌شود.":"Night result recorded; it will be announced at daybreak.");
+}
 async function announceDaybreakReport(){
  const report=game?.lastNightReport;if(!report)return;const parts=[];
  if(report.deaths.length)parts.push((lang==="fa"?"افراد خارج‌شده از بازی: ":"Players eliminated: ")+report.deaths.join("، "));
@@ -884,6 +914,7 @@ async function resolveNightActions(){
   if(winner){game.winner=winner;save();showWinner();return}
   save();renderBoard();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
  }
+ if(game.scenario==="zodiac"){resolveManualNightOutcome("zodiac");return}
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
  const mode=value('mafiaMode');
@@ -932,8 +963,8 @@ function changePhase(){
  if(current==="discussion"&&Array.isArray(game.speakerOrder)&&game.speakerOrderRound===game.round&&game.speakerIndex<game.speakerOrder.length){
   toast(lang==="fa"?"ابتدا نوبت صحبت همهٔ بازیکنان مجاز را کامل کن.":"Complete all eligible speaking turns first.");return;
  }
- if(current==="night"&&(game.scenario==="godfather"||game.scenario==="classic")&&!game.nightResolved){toast(lang==="fa"?"ابتدا اقدامات شب را پردازش کن.":"Resolve night actions first.");return}
- if(current==="night"&&game.scenario==="custom"&&!game.nightResolved){toast(lang==="fa"?"ابتدا نتیجهٔ دستی شب را ثبت کن.":"Record the manual night result first.");return}
+ if(current==="night"&&(game.scenario==="godfather"||game.scenario==="classic"||game.scenario==="zodiac")&&!game.nightResolved){toast(lang==="fa"?"ابتدا اقدامات شب را پردازش کن.":"Resolve night actions first.");return}
+ if(current==="night"&&(game.scenario==="custom"||game.scenario==="zodiac")&&!game.nightResolved){toast(lang==="fa"?"ابتدا نتیجهٔ دستی شب را ثبت کن.":"Record the manual night result first.");return}
  if(current==="night"&&game.scenario==="godfather"&&game.round===1&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")&&game.nostradamusAlignment===null){
   const alignment=$("nostradamusAlignment")?.value||"";
   if(!["town","mafia"].includes(alignment)){toast(lang==="fa"?"ابتدا انتخاب هم‌پیمانی نوستراداموس را ثبت کن.":"Record Nostradamus's alignment first.");return}
@@ -1037,18 +1068,10 @@ $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.tar
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
 $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{
+ if(game.scenario==="custom"||game.scenario==="zodiac"){resolveManualNightOutcome(game.scenario);return}
  const value=$("nightTarget").value;
- if(game.scenario==="custom"){
-  if(game.nightResolved){toast(lang==="fa"?"نتیجهٔ شب قبلاً ثبت شده است.":"Night result already recorded.");return}
-  if((game.customNightActions||[]).some(step=>step.status==="pending")){toast(lang==="fa"?"ابتدا فراخوانی همهٔ نقش‌های شب را کامل کن.":"Complete every scheduled role call first.");return}
-  snapshot();game.nightResolved=true;
-  if(value!==""){const index=Number(value),target=game.players[index];if(!target||!target.alive){undoStack.pop();game.nightResolved=false;toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid target.");return}eliminate(index,"night",true)}
-  else{log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");save();renderBoard()}
-  if(game.phase==="night"&&!game.winner)announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");
-  return;
- }
  if(value!=="")eliminate(Number(value),"night");else toast(tr("noElimination"));
-});$("nightActionsPanel").addEventListener("click",e=>{
+ });$("nightActionsPanel").addEventListener("click",e=>{
  const action=e.target.closest("[data-custom-night-action]");
  if(action){resolveCustomNightAction(action.dataset.customNightAction);return}
  const roleTimer=e.target.closest("[data-role-timer-start],[data-role-timer-pause],[data-role-timer-resume]");
