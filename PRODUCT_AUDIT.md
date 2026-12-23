@@ -125,3 +125,35 @@ The following work was committed to the development branch after the initial aud
 - Ordered custom-night scheduler: `7b4f6a618ba9ab6ff9cf8884962b685ec2407599` — CI run #130 succeeded; 82 passed, 0 failed, 0 skipped, with syntax, manifest, and required-file checks all green.
 
 The branch remains separate from main. No product release or deployment is implied by these commits.
+
+
+## 8. Implementation status update — Persian narrator and guided night flow
+
+The night-flow work was added to `rebuild/mafia-plus-base`. It extends the existing Classic and Godfather resolvers; it does not replace them with a separate game engine.
+
+| Capability | Status | Evidence / boundary |
+|---|---|---|
+| Deterministic night scheduler | **Implemented and unit-tested** | `night-scheduler.js` builds an ordered session for supported built-in scenarios and records pending, confirmed, skipped, paused, ready-to-resolve, and resolved states. |
+| Classic night role sequence | **Implemented** | Living, unblocked Mafia, Doctor, and Detective stages are scheduled in order and feed the existing Classic resolver. |
+| Godfather night role sequence | **Implemented for the current built-in ruleset** | First-night Nostradamus, one grouped Mafia/Matador stage, Doctor Watson, Citizen Kane, and eligible Constantine stages feed the existing Godfather resolver. Ability limits and current-round blocking are checked when the plan is built. |
+| Real player choices | **Implemented** | The scheduler requests actual target/role choices from the UI; it does not invent a player's decision. Invalid or ineligible Mafia targets are rejected. |
+| Automatic / semi-automatic / manual night modes | **Implemented for supported flows** | The selected mode is saved in each new game. Automatic resolves after the final confirmed/skipped role; semi-automatic leaves final resolution to the moderator; manual keeps the previous aggregate controls. |
+| Persian night narration | **Implemented for the scheduled announcements** | Night opening, role wake/sleep, all-roles-asleep, and dawn announcements use Persian text even when the UI language is English. Custom-scene role calls also use Persian narration. |
+| Narrator controls | **Implemented; audio QA pending** | Existing tiny-ava v2 worker is reused; speed and volume controls, replay, stop, pause, and resume are wired. Browser SpeechSynthesis is a fallback and selects `fa-IR` for Persian text. |
+| Pause/resume during role narration | **Implemented in application code** | The active step and interrupted sleep/wake announcement are persisted so a paused sequence can resume without silently skipping the current role. |
+| Night-flow persistence | **Implemented and unit-tested** | Atomic persistence validates the saved night session against the game's scenario and round; stale-round state is rejected. Starting a new round clears the previous session. |
+| Zodiac role-specific night automation | **Not Implemented** | A Persian notice explains that Zodiac role actions remain moderator-managed. |
+| Custom ability execution | **Not Implemented** | Custom roles are announced in order, but their effects still require moderator handling and a manual night outcome. |
+| Per-role night countdown / timeout policy | **Not Implemented** | There is no independent countdown or automatic timeout policy for each night role yet. |
+| Full day-phase narration coverage | **Partially Implemented** | Several discussion, nomination, defense, voting, tie, no-vote, and result announcements are wired; every game event is not yet covered by a complete narration catalog. |
+| Fully offline voice runtime | **Not Verified** | The model assets are cached after download, but the voice worker still imports ONNX Runtime from jsDelivr and configures WASM paths there. Do not promise first-run or fully offline narration without a separate browser/device test. |
+| Browser / real-device narration QA | **Needs Manual QA** | CI validates syntax, Node tests, manifest and required files. It does not prove that the selected voice is audible, natural, or reliable on mobile devices. |
+
+### Night-flow test and CI evidence
+
+- `night-scheduler.js` and `tests/night-scheduler.test.js` cover ordered role planning, blocked/dead/spent roles, operation advancement, duplicate prevention, pause/resume, and persisted session validation.
+- The Classic full-round integration test also verifies that a new round does not reuse the previous night's scheduler session.
+- CI run **#161** passed: **99 tests passed, 0 failed, 0 skipped**, plus JavaScript syntax, PWA manifest, and required-file checks.
+- CI run #161 predates the subsequent custom-night announcement recovery refinement; the latest commit must receive its own CI run before that refinement is considered verified.
+
+The current implementation is a guided night moderator for Classic and the current Godfather ruleset, not a fully autonomous moderator for every scenario. It intentionally waits for real player choices and leaves unsupported scenario abilities to the moderator.
