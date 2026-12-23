@@ -40,7 +40,7 @@ This remains an in-progress ruleset. Some role-specific actions are intentionall
 ## Important limitations — not a finished Mafia Plus equivalent yet
 
 - The Godfather moderator panel includes the five-card last-move pack. "Silence of the Lambs" now affects the seat-ordered speaker queue and skips the marked players; the app cannot physically mute people in an in-person game. Not every Godfather role interaction is automated; the Leon role remains moderator-managed.
-- Zodiac setup, draft role deck, and three-faction endgame evaluation are implemented; its role-specific night actions remain moderator-managed.
+- Zodiac setup, draft role deck, three-faction endgame evaluation, and a guided ordered night-role call sequence are implemented. The moderator still performs and confirms each Zodiac ability; the engine does not yet resolve those ability effects automatically.
 - Classic night actions are automated for the selected base rules, but the role composition and Doctor/Detective rules are a Mini Mafia variant and have not been validated against every tournament or Mafia Plus ruleset. The two-team winner check remains simplified.
 - Atomic save recovery and persisted Undo/timer state are implemented and covered by Node unit tests; recovery across browser/device lifecycle still needs real-device QA.
 - The neural narrator requires a first-time model download (~46 MB) and access to the ONNX Runtime Web CDN during initialization. Browser-level audio output still depends on device playback support.
