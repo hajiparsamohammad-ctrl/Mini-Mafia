@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js && node --check scenario-engine.js && node --check persistence.js && node --check role-library.js && node --check scenario-library.js && node --check voice-worker.js
+        run: node --check app.js && node --check night-scheduler.js && node --check scenario-engine.js && node --check persistence.js && node --check role-library.js && node --check scenario-library.js && node --check voice-worker.js
       - name: Run scenario engine tests
         run: node --test tests/*.test.js
       - name: Validate PWA manifest
