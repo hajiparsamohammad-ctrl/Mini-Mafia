@@ -645,7 +645,7 @@
       return { ok: false, error: "Every player must complete private role reveal first." };
     }
     if (state.phase === "night" && targetPhase === "discussion" &&
-        (state.scenario === "godfather" || state.scenario === "classic" || state.scenario === "custom") && state.nightResolved !== true) {
+        (state.scenario === "godfather" || state.scenario === "classic" || state.scenario === "zodiac" || state.scenario === "custom") && state.nightResolved !== true) {
       return { ok: false, error: "Night actions must be resolved before day." };
     }
     if (state.phase === "discussion" && targetPhase === "nomination" &&
