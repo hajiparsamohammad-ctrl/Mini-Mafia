@@ -565,7 +565,7 @@ function renderNightFlowUI(){
    (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+'</div>'+
    '<div class="night-flow-actions">'+(paused?'<button type="button" class="btn primary" data-night-resume="1">'+(lang==="fa"?"ادامه جریان شب":"Resume night flow")+'</button>':
     '<button type="button" class="btn quiet" data-night-pause="1">'+(lang==="fa"?"توقف جریان شب":"Pause night flow")+'</button><button type="button" class="btn quiet" data-night-skip="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"بدون اقدام / رد نقش":"Skip role")+'</button><button type="button" class="btn primary" data-night-next="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"ثبت و نقش بعدی ←":"Confirm & next →")+'</button>')+'</div>';
-  if(nightFlowBusy)nav.querySelectorAll("button").forEach(button=>button.disabled=true);
+  if(nightFlowBusy)nav.querySelectorAll('button:not([data-night-pause])').forEach(button=>button.disabled=true);
  }else if(flow.status==="ready_to_resolve"){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"همهٔ نقش‌ها فراخوانی شدند.":"All scheduled roles have been called.")+'</strong><p>'+(lang==="fa"?"نتیجهٔ شب در حال جمع‌بندی است.":"Night results are ready to be resolved.")+'</p></div>';
   if(resolveButton){resolveButton.classList.remove("hidden");resolveButton.disabled=nightFlowBusy;}
@@ -573,6 +573,11 @@ function renderNightFlowUI(){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
  const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
+}
+function nightFlowIsPaused(){return game?.nightFlow?.status==="paused"}
+function stopNightFlowIfPaused(){
+ if(!nightFlowIsPaused())return false;
+ nightFlowBusy=false;renderNightFlowUI();return true;
 }
 function validateNightStepInput(step,data){
  const value=id=>data[id]||null;
@@ -602,11 +607,17 @@ function clearNightStepInputs(step){
 async function maybeStartNightNarration(){
  if(nightFlowBusy||!game||game.phase!=="night"||game.nightResolved||!game.nightFlow||game.nightFlow.status==="paused")return;
  const flow=game.nightFlow,step=activeNightFlowStep();
+ if(flow.pendingSleepText){
+  nightFlowBusy=true;await announceAndWait(flow.pendingSleepText);
+  if(stopNightFlowIfPaused())return;
+  game.nightFlow.pendingSleepText=null;save();
+ }
  if(!flow.openingAnnounced){
   flow.openingAnnounced=true;if(step)flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
   await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.");
-  if(step)await announceAndWait(step.wakeFa);
-  else await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");
+  if(stopNightFlowIfPaused())return;
+  if(step){await announceAndWait(step.wakeFa);if(stopNightFlowIfPaused())return}
+  else{await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");if(stopNightFlowIfPaused())return}
   nightFlowBusy=false;renderNightFlowUI();
   if(!step&&game?.phase==="night"&&!game.nightResolved){
    game.nightFlow.finalSleepAnnounced=true;save();
@@ -617,11 +628,12 @@ async function maybeStartNightNarration(){
  if(step&&flow.announcedStepId!==step.id){
   flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
   await announceAndWait(step.wakeFa);
+  if(stopNightFlowIfPaused())return;
   nightFlowBusy=false;renderNightFlowUI();
  }
  if(flow.status==="ready_to_resolve"&&!game.nightResolved){
   nightFlowBusy=true;
-  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait("تمام نقش‌ها خوابیدند.");}
+  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait("تمام نقش‌ها خوابیدند.");if(stopNightFlowIfPaused())return}
   nightFlowBusy=false;
   if(game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
@@ -636,18 +648,23 @@ async function advanceNightFlow(skip){
  const result=window.MiniMafiaNightScheduler.completeStep(game.nightFlow,step.id,data,skip?"skipped":"confirmed");
  if(!result.ok){undoStack.pop();nightFlowBusy=false;renderNightFlowUI();toast(result.error);return}
  game.nightFlow=result.session;game.nightFlow.draft=null;
+ game.nightFlow.pendingSleepText=step.sleepFa;
  if(skip)clearNightStepInputs(step);
  log(lang==="fa"?step.labelFa+(skip?" بدون اقدام رد شد.":" عملیات ثبت شد."):(step.labelEn+(skip?" was skipped.":" action recorded.")));
  save();renderNightFlowUI();
  await announceAndWait(step.sleepFa);
+ if(stopNightFlowIfPaused())return;
+ game.nightFlow.pendingSleepText=null;save();
  const next=activeNightFlowStep();
  if(next){
   game.nightFlow.announcedStepId=next.id;save();renderNightFlowUI();
   await announceAndWait(next.wakeFa);
+  if(stopNightFlowIfPaused())return;
   nightFlowBusy=false;renderNightFlowUI();
  }else{
   game.nightFlow.finalSleepAnnounced=true;save();
   await announceAndWait("تمام نقش‌ها خوابیدند.");
+  if(stopNightFlowIfPaused())return;
   nightFlowBusy=false;if(game?.phase==="night"&&!game.nightResolved&&game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
 }
@@ -946,7 +963,14 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
   if(flowControl.dataset.nightSkip!==undefined){advanceNightFlow(true);return}
   if(flowControl.dataset.nightPause!==undefined){
    const paused=window.MiniMafiaNightScheduler.pauseSession(game.nightFlow);
-   if(paused.ok){snapshot();game.nightFlow=paused.session;save();stopNarratorAudio();renderNightFlowUI()}
+   if(paused.ok){
+    snapshot();
+    if(nightFlowBusy){
+     paused.session.announcedStepId=null;
+     if(paused.session.status==="ready_to_resolve")paused.session.finalSleepAnnounced=false;
+    }
+    game.nightFlow=paused.session;save();stopNarratorAudio();renderNightFlowUI();
+   }
    return;
   }
   if(flowControl.dataset.nightResume!==undefined){
