@@ -54,3 +54,16 @@ Serve this directory over HTTP (for example, with any static file server) and op
 ## Privacy and project boundaries
 
 Game state is stored in the browser's local storage. No server, Supabase, or external database is used. This project is separate from NOTO.
+
+
+## Custom character library update — 2026-12-23
+
+The first custom-character milestone is now implemented on \`rebuild/mafia-plus-base\`:
+
+- Create, edit, activate/deactivate, search, filter, and delete custom character records.
+- Store structured metadata for team, descriptions, win condition, activation condition, target rules, limitations, effect duration, night order, and ability-use limits.
+- A central ability catalog labels custom abilities as **moderator-managed**. The presence of an ability description is not treated as executable game logic.
+- Store role artwork as image Blobs in IndexedDB (PNG/JPEG/WebP, maximum 5 MiB); only small role metadata remains in localStorage.
+- The PWA shell cache includes the new role-library module.
+
+**Current boundary:** custom characters are currently a persistent library and editor. They are not yet selectable in live game role distribution; a custom scenario composer and immutable per-game rules snapshot are a separate follow-up milestone. All custom ability effects remain moderator-managed until an explicitly implemented and tested engine handler exists.

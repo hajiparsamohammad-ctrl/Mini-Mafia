@@ -757,3 +757,87 @@ $("playerCount").value=names.length;applyLanguage();renderRoster();updateTimer()
 window.addEventListener("pagehide",()=>{if(game)save()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&game)save()});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+
+// Custom character library. Role artwork is kept in IndexedDB, not localStorage.
+let editingRoleId=null, roleEditorImageUrl=null;
+const roleLibraryImageUrls=new Map();
+function roleTeamLabel(team){return ({town:"شهروندان",mafia:"مافیا",independent:"مستقل"})[team]||"نامشخص"}
+function roleAbilityLabel(id){return window.MiniMafiaRoleLibrary?.ABILITY_REGISTRY.find(x=>x.id===id)?.label||id}
+function revokeRoleUrl(url){if(url&&URL.revokeObjectURL)URL.revokeObjectURL(url)}
+function roleAbilityMarkup(role){
+ if(!role.abilities?.length)return '<span class="role-ability-chip">بدون توانایی</span>';
+ return role.abilities.map(a=>'<span class="role-ability-chip">'+esc(roleAbilityLabel(a.id))+'<small>مدیریت دستی · '+(a.uses?a.uses+" بار":"بدون محدودیت")+'</small></span>').join("");
+}
+async function renderRoleLibrary(){
+ const grid=$("roleLibraryGrid"),lib=window.MiniMafiaRoleLibrary;if(!grid||!lib)return;
+ const q=($("roleLibrarySearch")?.value||"").trim().toLocaleLowerCase(),filter=$("roleLibraryFilter")?.value||"all";
+ const all=lib.list(),roles=all.filter(r=>{
+  if(q&&![r.name,r.englishName,r.shortDescription,r.description].join(" ").toLocaleLowerCase().includes(q))return false;
+  if(["town","mafia","independent"].includes(filter)&&r.team!==filter)return false;
+  if(filter==="active"&&!r.active)return false;if(filter==="inactive"&&r.active)return false;
+  if(filter==="manual"&&!r.abilities?.length)return false;return true;
+ });
+ roleLibraryImageUrls.forEach(revokeRoleUrl);roleLibraryImageUrls.clear();
+ if(!roles.length){grid.innerHTML='<div class="role-library-empty"><span>✦</span><h3>'+(all.length?"شخصیتی با این فیلتر پیدا نشد.":"هنوز شخصیتی نساخته‌ای.")+'</h3><p>برای شروع، یک شخصیت تازه به کتابخانه اضافه کن.</p></div>';return}
+ grid.innerHTML=roles.map(r=>'<article class="role-library-card '+(r.active?"":"is-inactive")+'"><div class="role-card-art" id="roleArt-'+esc(r.id)+'"><span>✦</span><small>'+esc(r.name.slice(0,1))+'</small></div><div class="role-card-content"><div class="role-card-title-row"><h3>'+esc(r.name)+'</h3><span class="role-team-tag '+esc(r.team)+'">'+roleTeamLabel(r.team)+'</span></div>'+(r.englishName?'<p class="role-card-english">'+esc(r.englishName)+'</p>':"")+'<p class="role-card-description">'+esc(r.shortDescription||r.description)+'</p><div class="role-card-abilities">'+roleAbilityMarkup(r)+'</div><div class="role-card-footer"><span class="role-active-label '+(r.active?"active":"inactive")+'">'+(r.active?"فعال":"غیرفعال")+'</span><span class="role-order-label">ترتیب شب: '+r.nightOrder+'</span></div><div class="role-card-actions"><button type="button" class="btn quiet" data-role-edit="'+esc(r.id)+'">ویرایش</button><button type="button" class="ghost" data-role-toggle="'+esc(r.id)+'">'+(r.active?"غیرفعال‌سازی":"فعال‌سازی")+'</button><button type="button" class="ghost danger-ghost" data-role-delete="'+esc(r.id)+'">حذف</button></div></div></article>').join("");
+ await Promise.all(roles.filter(r=>r.hasImage).map(async r=>{try{const blob=await lib.getImage(r.id),art=$("roleArt-"+r.id);if(!blob||!art)return;const url=URL.createObjectURL(blob);roleLibraryImageUrls.set(r.id,url);art.innerHTML='<img src="'+url+'" alt="'+esc(r.name)+'" loading="lazy">'}catch(error){console.warn("Role artwork load failed",error)}}));
+}
+function renderRoleAbilityEditor(selected){
+ const host=$("roleAbilityRegistry"),registry=window.MiniMafiaRoleLibrary?.ABILITY_REGISTRY||[],chosen=new Map((selected||[]).map(a=>[a.id,a]));
+ host.innerHTML=registry.map(item=>{const a=chosen.get(item.id),checked=!!a;return '<div class="role-ability-option '+(checked?"selected":"")+'"><label class="role-ability-option-main"><input type="checkbox" data-role-ability="'+esc(item.id)+'" '+(checked?"checked":"")+'><span><b>'+esc(item.label)+'</b><small>'+esc(item.category)+" · "+esc(item.description)+'</small></span></label><div class="role-ability-option-meta"><em>مدیریت دستی</em><label>دفعات<input type="number" min="0" max="99" value="'+(a?a.uses:0)+'" data-role-ability-uses="'+esc(item.id)+'" '+(checked?"":"disabled")+'></label></div></div>'}).join("");
+}
+async function showRoleImage(blob){
+ if(roleEditorImageUrl){revokeRoleUrl(roleEditorImageUrl);roleEditorImageUrl=null}
+ const img=$("roleImagePreview"),placeholder=$("roleImagePlaceholder");
+ if(!blob){img.removeAttribute("src");img.classList.add("hidden");placeholder.classList.remove("hidden");return}
+ roleEditorImageUrl=URL.createObjectURL(blob);img.src=roleEditorImageUrl;img.classList.remove("hidden");placeholder.classList.add("hidden");
+}
+function closeRoleEditor(){
+ $("roleEditorOverlay").classList.add("hidden");$("roleEditorOverlay").setAttribute("aria-hidden","true");$("roleEditorForm").reset();editingRoleId=null;
+ if(roleEditorImageUrl){revokeRoleUrl(roleEditorImageUrl);roleEditorImageUrl=null}
+ $("roleImagePreview").removeAttribute("src");$("roleImagePreview").classList.add("hidden");$("roleImagePlaceholder").classList.remove("hidden");
+}
+async function openRoleEditor(id){
+ const lib=window.MiniMafiaRoleLibrary,role=id?lib.get(id):null;if(id&&!role){toast("این شخصیت دیگر در کتابخانه وجود ندارد.");return}
+ editingRoleId=role?.id||null;$("roleEditorForm").reset();$("roleEditorTitle").textContent=role?"ویرایش شخصیت":"ساخت شخصیت جدید";
+ $("roleId").value=role?.id||lib.createId();$("roleName").value=role?.name||"";$("roleEnglishName").value=role?.englishName||"";
+ $("roleTeam").value=role?.team||"town";$("roleNightOrder").value=role?.nightOrder??50;$("roleShortDescription").value=role?.shortDescription||"";
+ $("roleDescription").value=role?.description||"";$("roleWinCondition").value=role?.winCondition||"";$("roleActivationCondition").value=role?.activationCondition||"";
+ $("roleTargetRule").value=role?.targetRule||"";$("roleLimitations").value=role?.limitations||"";$("roleEffectDuration").value=role?.effectDuration||"";
+ $("roleActive").checked=role?role.active!==false:true;$("roleRemoveImage").checked=false;$("roleImage").value="";
+ renderRoleAbilityEditor(role?.abilities||[]);await showRoleImage(role?.hasImage?await lib.getImage(role.id):null);
+ $("roleEditorOverlay").classList.remove("hidden");$("roleEditorOverlay").setAttribute("aria-hidden","false");$("roleName").focus();
+}
+function collectRoleForm(){
+ const abilities=[...document.querySelectorAll("[data-role-ability]:checked")].map(input=>{const id=input.dataset.roleAbility;return {id,uses:Number(document.querySelector('[data-role-ability-uses="'+id+'"]')?.value)||0,execution:"manual"}});
+ return {id:$("roleId").value,name:$("roleName").value,englishName:$("roleEnglishName").value,team:$("roleTeam").value,shortDescription:$("roleShortDescription").value,description:$("roleDescription").value,winCondition:$("roleWinCondition").value,activationCondition:$("roleActivationCondition").value,targetRule:$("roleTargetRule").value,limitations:$("roleLimitations").value,effectDuration:$("roleEffectDuration").value,nightOrder:Number($("roleNightOrder").value),abilities,active:$("roleActive").checked};
+}
+$("roleLibraryAddBtn")?.addEventListener("click",()=>openRoleEditor());
+$("roleLibrarySearch")?.addEventListener("input",renderRoleLibrary);$("roleLibraryFilter")?.addEventListener("change",renderRoleLibrary);
+$("roleLibraryGrid")?.addEventListener("click",async event=>{
+ const edit=event.target.closest("[data-role-edit]"),toggle=event.target.closest("[data-role-toggle]"),remove=event.target.closest("[data-role-delete]"),lib=window.MiniMafiaRoleLibrary;
+ if(edit){openRoleEditor(edit.dataset.roleEdit);return}
+ if(toggle){const role=lib.get(toggle.dataset.roleToggle);if(!role)return;const result=await lib.save({...role,active:!role.active});if(result.ok){toast(result.role.active?"شخصیت فعال شد.":"شخصیت غیرفعال شد.");renderRoleLibrary()}else toast(result.error);return}
+ if(remove){const role=lib.get(remove.dataset.roleDelete);if(!role||!confirm("شخصیت «"+role.name+"» حذف شود؟"))return;const result=await lib.remove(role.id);if(result.ok){toast("شخصیت حذف شد.");renderRoleLibrary()}else toast(result.error)}
+});
+$("roleEditorForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();const wasEditing=!!editingRoleId,lib=window.MiniMafiaRoleLibrary,file=$("roleImage").files?.[0]||null;
+ const result=await lib.save(collectRoleForm(),file,{removeImage:$("roleRemoveImage").checked});if(!result.ok){toast(result.error||"اطلاعات شخصیت معتبر نیست.");return}
+ closeRoleEditor();await renderRoleLibrary();toast(wasEditing?"شخصیت به‌روزرسانی شد.":"شخصیت ذخیره شد.");
+});
+$("roleAbilityRegistry")?.addEventListener("change",event=>{
+ const id=event.target.dataset.roleAbility;if(!id)return;const uses=document.querySelector('[data-role-ability-uses="'+id+'"]');if(uses)uses.disabled=!event.target.checked;event.target.closest(".role-ability-option")?.classList.toggle("selected",event.target.checked);
+});
+$("roleImage")?.addEventListener("change",async event=>{
+ const file=event.target.files?.[0]||null;$("roleRemoveImage").checked=false;
+ if(!file){const role=editingRoleId?window.MiniMafiaRoleLibrary.get(editingRoleId):null;await showRoleImage(role?.hasImage?await window.MiniMafiaRoleLibrary.getImage(editingRoleId):null);return}
+ const valid=window.MiniMafiaRoleLibrary.validateImage(file);if(!valid.ok){event.target.value="";toast(valid.error);return}await showRoleImage(file);
+});
+$("roleRemoveImage")?.addEventListener("change",async event=>{
+ if(event.target.checked){$("roleImage").value="";await showRoleImage(null)}else if(editingRoleId){const role=window.MiniMafiaRoleLibrary.get(editingRoleId);if(role?.hasImage)await showRoleImage(await window.MiniMafiaRoleLibrary.getImage(editingRoleId))}
+});
+document.querySelectorAll("[data-role-editor-close]").forEach(button=>button.addEventListener("click",closeRoleEditor));
+$("roleEditorOverlay")?.addEventListener("click",event=>{if(event.target.id==="roleEditorOverlay")closeRoleEditor()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("roleEditorOverlay")&&!$("roleEditorOverlay").classList.contains("hidden"))closeRoleEditor()});
+renderRoleLibrary();

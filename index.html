@@ -32,6 +32,21 @@
 <div class="actions"><button id="resetNames" class="btn quiet" data-i18n="reset">بازنشانی نام‌ها</button><button id="startGame" class="btn primary" data-i18n="start">ساخت بازی و توزیع نقش‌ها ←</button></div>
 <p class="fineprint" data-i18n="privacy">اطلاعات بازی فقط روی همین دستگاه ذخیره می‌شود. نقش هر بازیکن به‌صورت خصوصی نمایش داده می‌شود.</p>
 </section>
+<section id="roleLibrarySection" class="panel role-library-section">
+ <div class="section-head role-library-heading">
+  <div><p class="eyebrow">CHARACTER FORGE</p><h2>کتابخانهٔ شخصیت‌ها</h2><p class="muted">شخصیت بساز، توانایی‌هایش را تعریف کن و تصویر اختصاصی آن را نگه دار.</p></div>
+  <button id="roleLibraryAddBtn" class="btn primary" type="button">＋ ساخت شخصیت جدید</button>
+ </div>
+ <div class="role-library-toolbar">
+  <label class="field"><span>جست‌وجوی شخصیت</span><input id="roleLibrarySearch" type="search" placeholder="نام یا توضیحات شخصیت"></label>
+  <label class="field"><span>نمایش</span><select id="roleLibraryFilter">
+   <option value="all">همهٔ شخصیت‌ها</option><option value="town">شهروندان</option><option value="mafia">مافیا</option><option value="independent">مستقل‌ها</option>
+   <option value="active">فعال</option><option value="inactive">غیرفعال</option><option value="manual">دارای توانایی دستی</option>
+  </select></label>
+ </div>
+ <div id="roleLibraryGrid" class="role-library-grid" aria-live="polite"></div>
+ <p class="role-library-footnote">یادآوری: شخصیت‌های سفارشی فعلاً در کتابخانه ذخیره و ویرایش می‌شوند؛ اتصال آن‌ها به ترکیب بازی از طریق سناریوساز در مرحلهٔ بعدی انجام می‌شود. توانایی‌های سفارشی در این نسخه خودکار اجرا نمی‌شوند.</p>
+</section>
 </section>
 <section id="gameView" class="hidden">
 <div class="game-head"><div><p class="eyebrow" data-i18n="liveGame">LIVE GAME</p><h1 id="gameTitle">پدرخوانده</h1><p class="muted" id="phaseLabel">توزیع نقش‌ها</p></div><div class="game-head-actions"><span class="phase-pill" id="roundLabel">شب ۱</span><button id="undoBtn" class="ghost" data-i18n="undo">بازگشت ↶</button><button id="exitBtn" class="ghost" data-i18n="exit">پایان بازی</button></div></div>
@@ -58,7 +73,39 @@
 <section id="resultPanel" class="panel hidden result-panel"><p class="eyebrow">GAME OVER</p><h2 id="winnerText"></h2><p class="muted" data-i18n="gameEnded">بازی به پایان رسید.</p><button id="newGame" class="btn primary" data-i18n="newGame">بازی جدید</button></section>
 </section>
 </main><div id="toast" class="toast" role="status"></div>
+<div id="roleEditorOverlay" class="role-modal-backdrop hidden" aria-hidden="true">
+ <section class="role-editor-card" role="dialog" aria-modal="true" aria-labelledby="roleEditorTitle">
+  <div class="role-editor-header"><div><p class="eyebrow">CHARACTER DESIGNER</p><h2 id="roleEditorTitle">ساخت شخصیت جدید</h2><p class="muted">اطلاعات و توانایی‌ها را به‌صورت ساختاریافته ثبت کن.</p></div><button type="button" class="ghost" data-role-editor-close aria-label="بستن">×</button></div>
+  <form id="roleEditorForm">
+   <input id="roleId" type="hidden">
+   <div class="role-editor-grid">
+    <label class="field"><span>نام فارسی *</span><input id="roleName" maxlength="40" required placeholder="مثلاً نگهبان شب"></label>
+    <label class="field"><span>نام انگلیسی</span><input id="roleEnglishName" maxlength="50" placeholder="Night Guard"></label>
+    <label class="field"><span>تیم *</span><select id="roleTeam" required><option value="town">شهروندان</option><option value="mafia">مافیا</option><option value="independent">مستقل</option></select></label>
+    <label class="field"><span>ترتیب عملیات شب (۰ تا ۹۹)</span><input id="roleNightOrder" type="number" min="0" max="99" value="50" required></label>
+    <label class="field role-field-wide"><span>توضیح کوتاه</span><input id="roleShortDescription" maxlength="140" placeholder="خلاصه‌ای برای کارت شخصیت"></label>
+    <label class="field role-field-wide"><span>توضیحات کامل *</span><textarea id="roleDescription" maxlength="700" rows="3" required placeholder="نقش چه کاری انجام می‌دهد؟"></textarea></label>
+    <label class="field role-field-wide"><span>شرایط پیروزی *</span><textarea id="roleWinCondition" maxlength="300" rows="2" required placeholder="شرط پیروزی این شخصیت یا تیم"></textarea></label>
+    <label class="field"><span>شرایط فعال‌شدن</span><textarea id="roleActivationCondition" maxlength="300" rows="2"></textarea></label>
+    <label class="field"><span>هدف‌های مجاز</span><textarea id="roleTargetRule" maxlength="300" rows="2"></textarea></label>
+    <label class="field"><span>محدودیت‌ها</span><textarea id="roleLimitations" maxlength="300" rows="2"></textarea></label>
+    <label class="field"><span>مدت اثر</span><input id="roleEffectDuration" maxlength="120" placeholder="مثلاً تا پایان شب"></label>
+   </div>
+   <div class="role-image-editor">
+    <div class="role-image-preview"><img id="roleImagePreview" alt="پیش‌نمایش تصویر شخصیت" class="hidden"><span id="roleImagePlaceholder">✦</span></div>
+    <div class="role-image-fields"><label class="field"><span>تصویر شخصیت (PNG، JPG، WebP · حداکثر ۵ مگابایت)</span><input id="roleImage" type="file" accept="image/png,image/jpeg,image/webp"></label>
+     <label class="role-check"><input id="roleRemoveImage" type="checkbox"> حذف تصویر فعلی هنگام ذخیره</label>
+     <small class="fineprint">فایل تصویر جدا از اطلاعات متنی، در IndexedDB مرورگر ذخیره می‌شود.</small>
+    </div>
+   </div>
+   <div class="role-ability-editor"><div><h3>توانایی‌های شخصیت</h3><p class="muted">برای هر توانایی، تعداد دفعات استفاده را تعیین کن. صفر یعنی بدون محدودیت تعداد.</p></div><div id="roleAbilityRegistry" class="role-ability-grid"></div></div>
+   <label class="role-check role-active-check"><input id="roleActive" type="checkbox" checked> شخصیت فعال باشد</label>
+   <div class="role-editor-actions"><button type="button" class="btn quiet" data-role-editor-close>انصراف</button><button type="submit" class="btn primary">ذخیرهٔ شخصیت</button></div>
+  </form>
+ </section>
+</div>
 <script src="./scenario-engine.js"></script>
 <script src="./persistence.js"></script>
+<script src="./role-library.js"></script>
 <script src="./app.js"></script>
 </body></html>
