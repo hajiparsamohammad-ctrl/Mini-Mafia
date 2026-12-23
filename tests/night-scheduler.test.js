@@ -142,3 +142,24 @@ test("An outdated session is rejected after the round changes", () => {
   const session = scheduler.createSession(state);
   assert.equal(scheduler.validateSession(session, { ...state, round: 2 }).ok, false);
 });
+
+test("Night flow can pause and resume without losing the active role", () => {
+  const state = game("classic", [player("m", "mafia", "secret"), player("d", "doctor", "town")]);
+  const session = scheduler.createSession(state);
+  const paused = scheduler.pauseSession(session);
+  assert.equal(paused.ok, true);
+  assert.equal(paused.session.status, "paused");
+  assert.equal(scheduler.getActiveStep(paused.session).id, "classic_mafia");
+  assert.equal(scheduler.completeStep(paused.session, "classic_mafia", {}).ok, false);
+  const resumed = scheduler.resumeSession(paused.session);
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.session.status, "running");
+  assert.equal(scheduler.getActiveStep(resumed.session).id, "classic_mafia");
+});
+
+test("Night flow cannot be paused twice or resumed while running", () => {
+  const session = scheduler.createSession(game("classic", [player("m", "mafia", "secret")]));
+  assert.equal(scheduler.pauseSession(session).ok, true);
+  assert.equal(scheduler.pauseSession(session).ok, false);
+  assert.equal(scheduler.resumeSession(session).ok, false);
+});
