@@ -22,6 +22,7 @@
 <label class="field"><span data-i18n="count">تعداد بازیکنان</span><input id="playerCount" type="number" min="5" max="59" value="5"></label>
 <label id="teamCountField" class="field"><span data-i18n="teamCount">تعداد اعضای تیم مخفی</span><input id="teamCount" type="number" min="1" max="58" value="3"></label>
 <label class="field"><span data-i18n="assignment">روش توزیع نقش</span><select id="assignment"><option value="random">تصادفی</option><option value="manual">دستی</option></select></label>
+<label class="field"><span data-i18n="nightModeLabel">روش گرداندن شب</span><select id="nightMode"><option value="automatic" data-i18n="nightModeAuto">خودکار هدایت‌شده</option><option value="semi" data-i18n="nightModeSemi">نیمه‌خودکار</option><option value="manual" data-i18n="nightModeManual">دستی</option></select></label>
 </div>
 <div class="scenario-guide-wrap">
  <button id="scenarioGuideToggle" class="btn quiet" type="button" aria-expanded="false" data-i18n="scenarioGuide">راهنمای سناریو و نقش‌ها</button>
@@ -62,7 +63,11 @@
 <div id="narration" class="narration" aria-live="polite"></div>
 <div class="narrator-controls">
  <label class="field narrator-voice"><span data-i18n="voiceLabel">صدای گوینده</span><select id="narratorVoice"><option value="voa_man" data-i18n="voiceMale">گویندهٔ مردانه (آزمایشی)</option><option value="parisa" data-i18n="voiceParisa">پریسا</option><option value="mana" data-i18n="voiceMana">مانا</option></select></label>
- <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet" data-i18n="voicePrepare">آماده‌سازی صدا · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voiceStopBtn" class="btn quiet" data-i18n="voiceStop">توقف صدا</button></div>
+ <div class="narrator-settings">
+  <label class="field"><span data-i18n="voiceSpeedLabel">سرعت گفتار</span><select id="narratorSpeed"><option value="0.85">آرام</option><option value="0.94" selected>طبیعی</option><option value="1.05">سریع‌تر</option><option value="1.15">تند</option></select></label>
+  <label class="field"><span data-i18n="voiceVolumeLabel">بلندی صدا</span><input id="narratorVolume" type="range" min="0" max="1" step="0.05" value="0.9"></label>
+ </div>
+ <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet" data-i18n="voicePrepare">آماده‌سازی صدا · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voicePauseBtn" class="btn quiet" data-i18n="voicePause">مکث</button><button id="voiceResumeBtn" class="btn quiet" data-i18n="voiceResume">ادامه صدا</button><button id="voiceStopBtn" class="btn quiet" data-i18n="voiceStop">توقف صدا</button></div>
  <p id="voiceStatus" class="voice-status" role="status" data-i18n="voiceInitial">برای فعال‌کردن گویندهٔ فارسی، یک‌بار مدل صدا را دریافت کن.</p>
  <small class="voice-credit">موتور گفتار: <a href="https://github.com/mallahYari/tiny-ava" target="_blank" rel="noopener">tiny-ava</a> · مدل فارسی آفلاین</small>
  <progress id="voiceProgress" class="voice-progress" max="1" value="0" hidden></progress>
