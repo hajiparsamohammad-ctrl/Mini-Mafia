@@ -573,10 +573,11 @@ function renderNightFlowUI(){
  }else if(flow.status==="resolved"){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
+ renderNightRoleTimer();
  const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
 }
 function renderNightRoleTimer(){
- const value=$("nightRoleTimerValue"),start=$("[data-role-timer-start]"),pause=$("[data-role-timer-pause]"),resume=$("[data-role-timer-resume]");
+ const value=$("nightRoleTimerValue"),start=document.querySelector("[data-role-timer-start]"),pause=document.querySelector("[data-role-timer-pause]"),resume=document.querySelector("[data-role-timer-resume]");
  if(!value||!game?.nightFlow||!window.MiniMafiaNightScheduler)return;
  const timer=window.MiniMafiaNightScheduler.getTimerState(game.nightFlow);
  const seconds=Math.ceil(timer.remainingMs/1000);
@@ -1013,7 +1014,8 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
   if(flowControl.dataset.nightNext!==undefined){advanceNightFlow(false);return}
   if(flowControl.dataset.nightSkip!==undefined){advanceNightFlow(true);return}
   if(flowControl.dataset.nightPause!==undefined){
-   const paused=window.MiniMafiaNightScheduler.pauseSession(game.nightFlow);
+   let paused=window.MiniMafiaNightScheduler.pauseSession(game.nightFlow);
+   if(paused.ok&&paused.session.timer?.status==="running"){const timerPause=window.MiniMafiaNightScheduler.pauseTimer(paused.session);if(timerPause.ok)paused=timerPause}
    if(paused.ok){
     snapshot();
     if(nightFlowBusy){
@@ -1025,7 +1027,8 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
    return;
   }
   if(flowControl.dataset.nightResume!==undefined){
-   const resumed=window.MiniMafiaNightScheduler.resumeSession(game.nightFlow);
+   let resumed=window.MiniMafiaNightScheduler.resumeSession(game.nightFlow);
+   if(resumed.ok&&resumed.session.timer?.status==="paused"){const timerResume=window.MiniMafiaNightScheduler.resumeTimer(resumed.session);if(timerResume.ok)resumed=timerResume}
    if(resumed.ok){
     snapshot();game.nightFlow=resumed.session;save();renderNightFlowUI();
     setTimeout(()=>{if(game?.phase==="night")maybeStartNightNarration()},550);
