@@ -93,3 +93,12 @@ The CI suite validates custom-role and custom-scenario data models, the custom-n
 - The scheduler state is saved with the game and validated against role IDs, player assignments, ability IDs, and the frozen scenario snapshot.
 - The moderator must finish or skip all scheduled calls before the night can be resolved.
 - **Not automatic:** no custom ability effect is applied by the engine. A moderator still performs the ability according to the scenario rules and records the call. Target selection, protection/attack conflict resolution, blocking/recruitment/revival effects, and general custom ability execution remain future engine work.
+
+
+### Latest validation
+
+- Commit: 7b4f6a618ba9ab6ff9cf8884962b685ec2407599
+- GitHub Actions run #130: success.
+- Automated test suite: 82 passed, 0 failed, 0 skipped.
+- JavaScript syntax, PWA manifest parsing, and required-file checks passed.
+- Browser, IndexedDB image selection, responsive viewport and real-device QA remain outstanding.

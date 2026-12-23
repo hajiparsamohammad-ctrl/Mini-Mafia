@@ -122,6 +122,6 @@ The following work was committed to the development branch after the initial aud
 - Custom scenario composer: b1ff71ad80f3f714b4328968d75a3c5aae0c6092 — initial CI run #127 exposed a validation omission; that commit is superseded by the fixes below.
 - Validation hardening: 66b140bdefe6af11b4d18ac84220fbd46d49059a — initial CI run #128 exposed a faulty test fixture; corrected below.
 - Scenario validation and test correction: 18aa7bedda984a6eeef7919b599395a719476abb — CI run #129 succeeded, including all 80 tests at that point.
-- Ordered custom-night scheduler is a subsequent increment; its CI result must be recorded only after the workflow completes.
+- Ordered custom-night scheduler: `7b4f6a618ba9ab6ff9cf8884962b685ec2407599` — CI run #130 succeeded; 82 passed, 0 failed, 0 skipped, with syntax, manifest, and required-file checks all green.
 
 The branch remains separate from main. No product release or deployment is implied by these commits.
