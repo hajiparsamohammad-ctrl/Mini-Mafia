@@ -454,7 +454,7 @@ function eliminate(index,reason,skipSnapshot=false){
    game=transition.state;
    game.players.forEach(p=>{if(p.vote===index)p.vote=null});
    log(player.name+(lang==="fa"?" با رأی خارج شد؛ کارت حرکت آخر در انتظار انتخاب است.":" was voted out; a last-move card is pending."));
-   save();renderBoard();return;
+   save();renderBoard();announce(player.name+" با رأی از بازی خارج شد و اکنون کارت حرکت آخر را انتخاب می‌کند.");return;
   }
  }
  if(player.role.team==="mafia")game.mafiaPreviouslyEliminated=true;
@@ -462,7 +462,7 @@ function eliminate(index,reason,skipSnapshot=false){
  game.players.forEach(p=>{if(p.vote===index)p.vote=null});
  log(player.name+" "+tr("eliminated")+" ("+reason+")");
  const winner=checkWinner();
- if(winner){game.winner=winner;showWinner()}else{save();renderBoard()}
+ if(winner){game.winner=winner;showWinner()}else{save();renderBoard();if(reason!=="night")announce(player.name+" از بازی خارج شد.")}
 }
 
 function checkWinner(){
@@ -902,18 +902,20 @@ function countVotes(){
   }
   const options=tally.leaders.map(id=>game.players.find(p=>p.id===id)).filter(Boolean);
   out.innerHTML='<p>'+tr("draw")+'</p><label class="field"><span>'+(lang==="fa"?"تصمیم گرداننده در تساوی دوم":"Moderator tie decision")+'</span><select id="tieDecision"><option value="">'+(lang==="fa"?"انتخاب نامزد خروج":"Select candidate to eliminate")+'</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+p.seat+'. '+esc(p.name)+'</option>').join("")+'</select></label><button id="resolveTie" class="btn quiet">'+(lang==="fa"?"ثبت تصمیم گرداننده":"Confirm moderator decision")+'</button>';
+  announce("رأی‌گیری دوباره هم مساوی شد. گرداننده باید نتیجه را تعیین کند.");
   $("resolveTie").addEventListener("click",()=>{const id=$("tieDecision").value,index=game.players.findIndex(p=>p.id===id);if(index<0){toast(lang==="fa"?"ابتدا نامزد را انتخاب کن.":"Select a candidate first.");return}eliminate(index,"revote-tie")});
   save();return;
  }
  const targetId=tally.leaders[0],target=game.players.find(p=>p.id===targetId);
  if(!target){out.textContent=tr("noVotes");return}
  out.innerHTML=esc(tr("voteWinner")+" "+target.name+" ("+tally.maxVotes+") ")+'<button id="executeVote" class="btn quiet">'+(lang==="fa"?"ثبت خروج":"Confirm elimination")+'</button>';
+ announce("بیشترین رأی برای "+target.name+" ثبت شد. گرداننده نتیجه را تأیید کند.");
  $("executeVote").addEventListener("click",()=>{const index=game.players.findIndex(p=>p.id===targetId);eliminate(index,game.voteRound==="revote"?"revote-tie":"vote")});
  save();
 }
 function finishWithoutElimination(){
  if(game.phase!=="voting"||game.dayResultResolved)return;
- snapshot();game.dayResultResolved=true;game.voteRecords={};log(lang==="fa"?"گرداننده روز را بدون حذف پایان داد.":"Moderator ended the day without an elimination.");save();renderBoard();
+ snapshot();game.dayResultResolved=true;game.voteRecords={};log(lang==="fa"?"گرداننده روز را بدون حذف پایان داد.":"Moderator ended the day without an elimination.");save();renderBoard();announce("روز بدون حذف پایان یافت.");
 }
 function startTimer(){
  if(timer||seconds<=0)return;
@@ -1042,10 +1044,12 @@ $("dayActionsPanel").addEventListener("click",e=>{
   const id=$("nominationSelect").value,player=game.players.find(p=>p.id===id&&p.alive);
   if(!player){toast(lang==="fa"?"یک بازیکن زنده انتخاب کن.":"Select a living player.");return}
   if((game.dayCandidates||[]).includes(id)){toast(lang==="fa"?"این بازیکن قبلاً نامزد شده است.":"Player already nominated.");return}
-  snapshot();game.dayCandidates.push(id);log(player.name+(lang==="fa"?" نامزد خروج شد.":" was nominated."));save();renderBoard();
+  snapshot();game.dayCandidates.push(id);log(player.name+(lang==="fa"?" نامزد خروج شد.":" was nominated."));save();renderBoard();announce(player.name+" برای خروج نامزد شد.");
  }
  if(e.target.dataset.removeCandidate){
+  const removed=game.players.find(p=>p.id===e.target.dataset.removeCandidate);
   snapshot();game.dayCandidates=game.dayCandidates.filter(id=>id!==e.target.dataset.removeCandidate);save();renderBoard();
+  if(removed)announce("نامزدی "+removed.name+" لغو شد.");
  }
  if(e.target.id==="finishNomination"){
   snapshot();const transition=window.MiniMafiaEngine.transitionPhase(game,"defense");
