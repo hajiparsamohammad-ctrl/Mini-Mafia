@@ -867,7 +867,7 @@ async function resolveNightActions(){
   game.nightResolved=true;
   const winner=checkWinner();
   if(winner){game.winner=winner;save();showWinner();return}
-  save();renderBoard();await announceDaybreakReport();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
+  save();renderBoard();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
  }
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
@@ -910,7 +910,6 @@ async function resolveNightActions(){
  game.nightResolved=true;
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
  save();renderBoard();
- await announceDaybreakReport();
  toast(lang==='fa'?'گزارش صبحگاهی آماده شد.':'Daybreak report is ready.');
 }
 function changePhase(){
@@ -952,7 +951,8 @@ function changePhase(){
   }
  }
  save();renderBoard();
- if(target==="discussion")announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.");
+ if(target==="discussion"&&game.lastNightReport?.round===game.round)announceDaybreakReport().then(()=>announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند."));
+ else if(target==="discussion")announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.");
  else if(target==="nomination")announce("مرحلهٔ نامزدگیری آغاز شد. گرداننده نامزدهای خروج را ثبت کند.");
 }
 
