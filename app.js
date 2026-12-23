@@ -51,7 +51,7 @@ function renderRoster(){
  const minPlayers=scenarioId==="godfather"?11:scenarioId==="zodiac"?10:5;
  const maxPlayers=59;
  $("playerCount").min=minPlayers;$("playerCount").max=maxPlayers;
- const count=Math.max(minPlayers,Math.min(maxPlayers,Number($("playerCount").value)||11));
+ const count=Math.max(minPlayers,Math.min(maxPlayers,Number($("playerCount").value)||minPlayers));
  $("playerCount").value=count;
  while(names.length<count)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));
  names=names.slice(0,count);
@@ -630,7 +630,7 @@ $("langBtn").addEventListener("click",()=>{
  if(game)renderBoard();
  else if(!$("scenarioGuide").classList.contains("hidden"))renderScenarioGuide();
 });
-$("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||11));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
+$("playerCount").addEventListener("change",()=>{const scenario=$("scenario").value,min=scenario==="godfather"?11:scenario==="zodiac"?10:5;const n=Math.max(min,Math.min(59,Number($("playerCount").value)||min));$("playerCount").value=n;while(names.length<n)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));names=names.slice(0,n);renderRoster()});
 $("roster").addEventListener("input",e=>{if(e.target.dataset.name!==undefined){names[Number(e.target.dataset.name)]=e.target.value;try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}}});
 $("roster").addEventListener("change",e=>{if(e.target.dataset.role!==undefined)manualRoles[Number(e.target.dataset.role)]=Number(e.target.value)});
 ["assignment","scenario","teamCount"].forEach(id=>$(id).addEventListener("change",()=>{manualRoles=[];renderRoster();if(id==="scenario"&&!$("scenarioGuide").classList.contains("hidden"))renderScenarioGuide()}));
