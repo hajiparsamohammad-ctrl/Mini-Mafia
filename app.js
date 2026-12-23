@@ -157,7 +157,7 @@ function queueNarratorChunk(samples,sampleRate){
 function fallbackNarration(text){
  if(!text)return;
  if("speechSynthesis"in window){
-  const utterance=new SpeechSynthesisUtterance(text);utterance.lang=lang==="fa"?"fa-IR":"en-US";utterance.rate=Number($("narratorSpeed")?.value||.94);utterance.volume=Number($("narratorVolume")?.value??.9);
+  const utterance=new SpeechSynthesisUtterance(text);utterance.lang=/[\u0600-\u06FF]/.test(text)?"fa-IR":"en-US";utterance.rate=Number($("narratorSpeed")?.value||.94);utterance.volume=Number($("narratorVolume")?.value??.9);
   utterance.onstart=()=>{narratorFallbackSpeaking=true};utterance.onend=()=>{narratorFallbackSpeaking=false};utterance.onerror=()=>{narratorFallbackSpeaking=false};
   speechSynthesis.cancel();narratorFallbackSpeaking=true;speechSynthesis.speak(utterance);
  }else{narratorFallbackSpeaking=false;narratorStatus(lang==="fa"?"پخش صدا در این مرورگر پشتیبانی نمی‌شود.":"Audio playback is not supported in this browser.");}
@@ -481,7 +481,7 @@ function checkWinner(){
  const alive=game.players.filter(p=>p.alive),secret=alive.filter(p=>p.role.team==="secret").length,town=alive.length-secret;
  if(secret===0)return tr("citizen");if(secret>=town)return tr("secretTeam");return null
 }
-function showWinner(){stopTimer();game.phase="finished";$("boardPanel").classList.add("hidden");$("revealPanel").classList.add("hidden");$("resultPanel").classList.remove("hidden");$("winnerText").textContent=tr("winner")+": "+game.winner;if(!game.log.some(x=>x.message===tr("gameEnded")))log(tr("gameEnded"));save();announce(tr("winner")+" "+game.winner)}
+function showWinner(){stopTimer();game.phase="finished";$("boardPanel").classList.add("hidden");$("revealPanel").classList.add("hidden");$("resultPanel").classList.remove("hidden");$("winnerText").textContent=tr("winner")+": "+game.winner;if(!game.log.some(x=>x.message===tr("gameEnded")))log(tr("gameEnded"));save();const winnerFa=({Town:"شهروندان",Mafia:"مافیا",Zodiac:"زودیاک",Independent:"مستقل"})[game.winner]||game.winner;announce("بازی به پایان رسید. برنده: "+winnerFa);}
 function resolveZodiacChaos(){
  if(game.scenario!=="zodiac")return;
  const choice=$("zodiacChaosChoice").value;
@@ -598,9 +598,9 @@ async function maybeStartNightNarration(){
  const flow=game.nightFlow,step=activeNightFlowStep();
  if(!flow.openingAnnounced){
   flow.openingAnnounced=true;if(step)flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
-  await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.":"Night has fallen. All players, close your eyes and remain silent.");
-  if(step)await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
-  else await announceAndWait(lang==="fa"?"هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.":"No active night roles. The night is being resolved.");
+  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.");
+  if(step)await announceAndWait(step.wakeFa);
+  else await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");
   nightFlowBusy=false;renderNightFlowUI();
   if(!step&&game?.phase==="night"&&!game.nightResolved){
    game.nightFlow.finalSleepAnnounced=true;save();
@@ -610,12 +610,12 @@ async function maybeStartNightNarration(){
  }
  if(step&&flow.announcedStepId!==step.id){
   flow.announcedStepId=step.id;save();nightFlowBusy=true;renderNightFlowUI();
-  await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
+  await announceAndWait(step.wakeFa);
   nightFlowBusy=false;renderNightFlowUI();
  }
  if(flow.status==="ready_to_resolve"&&!game.nightResolved){
   nightFlowBusy=true;
-  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may sleep.");}
+  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait("تمام نقش‌ها خوابیدند.");}
   nightFlowBusy=false;
   if(game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
@@ -633,15 +633,15 @@ async function advanceNightFlow(skip){
  if(skip)clearNightStepInputs(step);
  log(lang==="fa"?step.labelFa+(skip?" بدون اقدام رد شد.":" عملیات ثبت شد."):(step.labelEn+(skip?" was skipped.":" action recorded.")));
  save();renderNightFlowUI();
- await announceAndWait(lang==="fa"?step.sleepFa:step.sleepEn);
+ await announceAndWait(step.sleepFa);
  const next=activeNightFlowStep();
  if(next){
   game.nightFlow.announcedStepId=next.id;save();renderNightFlowUI();
-  await announceAndWait(lang==="fa"?next.wakeFa:next.wakeEn);
+  await announceAndWait(next.wakeFa);
   nightFlowBusy=false;renderNightFlowUI();
  }else{
   game.nightFlow.finalSleepAnnounced=true;save();
-  await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may sleep.");
+  await announceAndWait("تمام نقش‌ها خوابیدند.");
   nightFlowBusy=false;if(game?.phase==="night"&&!game.nightResolved&&game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
 }
@@ -652,22 +652,22 @@ async function maybeStartCustomNightNarration(){
  if(game.customNightFlow.round!==game.round)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(!game.customNightFlow.openingAnnounced){
   game.customNightFlow.openingAnnounced=true;if(pending)game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
-  await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.":"Night has fallen. All players, close your eyes.");
-  if(pending)await announceAndWait(lang==="fa"?pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.":pending.roleName+" wakes. Perform this role's action under the scenario rules.");
+  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.");
+  if(pending)await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
   customNightVoiceBusy=false;return;
  }
  if(pending&&game.customNightFlow.announcedActionId!==pending.id){
   const previous=steps.slice().reverse().find(step=>step.status!=="pending");
   game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=true;
-  if(previous)await announceAndWait(lang==="fa"?previous.roleName+" بخوابد.":previous.roleName+" may sleep.");
-  await announceAndWait(lang==="fa"?pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.":pending.roleName+" wakes. Perform this role's action under the scenario rules.");
+  if(previous)await announceAndWait(previous.roleName+" بخوابد.");
+  await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
   customNightVoiceBusy=false;return;
  }
  if(!pending&&steps.length&&!game.customNightFlow.completedAnnounced){
   game.customNightFlow.completedAnnounced=true;save();customNightVoiceBusy=true;
   const last=steps.slice().reverse().find(step=>step.status!=="pending");
-  if(last)await announceAndWait(lang==="fa"?last.roleName+" بخوابد.":last.roleName+" may sleep.");
-  await announceAndWait(lang==="fa"?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"All night roles have been called. The moderator should record the night result.");
+  if(last)await announceAndWait(last.roleName+" بخوابد.");
+  await announceAndWait("تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.");
   customNightVoiceBusy=false;
  }
 }
@@ -753,7 +753,7 @@ function resolveNightActions(){
   game.nightResolved=true;
   const winner=checkWinner();
   if(winner){game.winner=winner;save();showWinner();return}
-  save();renderBoard();announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");toast(lang==="fa"?"اقدامات شب کلاسیک پردازش شد.":"Classic night actions resolved.");return;
+  save();renderBoard();announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");toast(lang==="fa"?"اقدامات شب کلاسیک پردازش شد.":"Classic night actions resolved.");return;
  }
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
@@ -795,7 +795,7 @@ function resolveNightActions(){
  game.nightResolved=true;
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
  save();renderBoard();
- announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");
+ announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");
  toast(lang==='fa'?'اقدامات شب پردازش شد.':'Night actions resolved.');
 }
 function changePhase(){
@@ -874,7 +874,7 @@ function startTimer(){
  timerRunning=true;timerDeadline=Date.now()+seconds*1000;save();
  timer=setInterval(()=>{
   seconds=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));updateTimer();
-  if(seconds===0){stopTimer();save();announce(tr("timerDone"))}
+  if(seconds===0){stopTimer();save();announce("زمان به پایان رسید.");}
  },250);
 }
 function stopTimer(){
@@ -910,7 +910,7 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
   snapshot();game.nightResolved=true;
   if(value!==""){const index=Number(value),target=game.players[index];if(!target||!target.alive){undoStack.pop();game.nightResolved=false;toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid target.");return}eliminate(index,"night",true)}
   else{log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");save();renderBoard()}
-  if(game.phase==="night"&&!game.winner)announce(lang==="fa"?"صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.":"Morning has come. All players, open your eyes.");
+  if(game.phase==="night"&&!game.winner)announce("صبح شده است. همهٔ بازیکنان چشم‌های خود را باز کنند.");
   return;
  }
  if(value!=="")eliminate(Number(value),"night");else toast(tr("noElimination"));
