@@ -586,6 +586,11 @@ function validateNightStepInput(step,data){
   const mode=value("mafiaMode"),target=value("mafiaTargetId"),matadorTarget=value("matadorTargetId");
   if(mode&&!target)return lang==="fa"?"برای اقدام تیم مافیا هدف را انتخاب کن یا حالت بدون اقدام را انتخاب کن.":"Select a Mafia target or choose no team action.";
   if(mode==="sixth_sense"&&!value("guessedRoleId"))return lang==="fa"?"برای حس ششم نقش موردنظر را مشخص کن.":"Choose a role guess for Sixth Sense.";
+  if(mode&&target){
+   const targetPlayer=game.players.find(p=>p.id===target&&p.alive);
+   if(!targetPlayer||targetPlayer.role.team==="mafia")return lang==="fa"?"هدف اقدام تیم مافیا باید بازیکن زنده‌ای خارج از تیم مافیا باشد.":"Mafia action target must be a living non-Mafia player.";
+   if(mode==="recruit"&&targetPlayer.role.id!=="citizen")return lang==="fa"?"ساول فقط می‌تواند شهروند ساده را جذب کند.":"Saul can only recruit a simple Citizen.";
+  }
   if(matadorTarget&&matadorTarget===game.previousMatadorTargetId)return lang==="fa"?"ماتادور نمی‌تواند هدف شب قبل را دوباره انتخاب کند.":"Matador cannot repeat the previous target.";
  }
  return "";
@@ -719,7 +724,7 @@ function renderNightActions(){
   const modes=['<option value="">بدون اقدام تیمی</option>','<option value="eliminate">شات عادی</option>'];
   if(godfather&&!used(godfather,'sixth_sense'))modes.push('<option value="sixth_sense">حس ششم پدرخوانده</option>');
   if(saul&&!used(saul,'recruit_simple_town')&&game.mafiaPreviouslyEliminated)modes.push('<option value="recruit">خرید شهروند ساده توسط ساول</option>');
-  html+='<div class="action-card" data-night-step="mafia_team"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive,false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
+  html+='<div class="action-card" data-night-step="mafia_team"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive.filter(p=>p.role.team!=="mafia"),false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
  }
  if(doctor)html+='<div class="action-card" data-night-step="doctor_watson"><h4>دکتر واتسون</h4>'+nightSelect('doctorTargetId','بازیکن تحت حفاظت',alive,false,used(doctor,'self_protect')?doctor.id:null)+'</div>';
  if(kane&&!used(kane,'investigate_mafia'))html+='<div class="action-card" data-night-step="citizen_kane"><h4>همشهری کین</h4>'+nightSelect('kaneTargetId','بازیکن مورد بررسی',alive,false,kane.id)+'</div>';
@@ -727,7 +732,17 @@ function renderNightActions(){
  html+='</div><div class="action-footer"><p class="fineprint">اقدامات ثبت‌شده پس از تأیید پردازش می‌شوند؛ نتیجه و گزارش‌ها در گزارش رویدادها ذخیره می‌شوند.</p><button id="resolveNightBtn" class="btn primary">'+(lang==='fa'?'پردازش اقدامات شب':'Resolve night actions')+'</button></div>';
  $('nightActionsPanel').innerHTML=html;
  restoreNightFlowInputs();renderNightFlowUI();
- const mode=$('mafiaMode');if(mode)mode.addEventListener('change',()=>{$('guessRoleField').classList.toggle('hidden',mode.value!=='sixth_sense')});
+ const mode=$('mafiaMode');
+ if(mode){
+  const refreshMafiaTargets=()=>{
+   const select=$("mafiaTargetId");if(!select)return;
+   const previous=select.value,eligible=alive.filter(p=>p.role.team!=="mafia"&&(mode.value!=="recruit"||p.role.id==="citizen"));
+   select.innerHTML='<option value="">انتخاب هدف</option>'+eligible.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");
+   if(eligible.some(p=>p.id===previous))select.value=previous;
+  };
+  mode.addEventListener('change',()=>{$('guessRoleField').classList.toggle('hidden',mode.value!=='sixth_sense');refreshMafiaTargets()});
+  refreshMafiaTargets();
+ }
 }
 function resolveNightActions(){
  if(game.nightResolved)return;
