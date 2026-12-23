@@ -738,3 +738,16 @@ test("Face Change transfers Godfather role armor state with the role", () => {
   assert.equal(result.players.find(p=>p.id==="g").role.id,"citizen");
   assert.equal(result.players.find(p=>p.id==="g").godfatherArmorUsed,undefined);
 });
+
+
+test("Zodiac night cannot transition to day until the guided night result is recorded", () => {
+  const state = {
+    scenario: "zodiac", phase: "night", round: 1, nightResolved: false,
+    players: [{ id: "z", alive: true, seat: 1, role: { id: "zodiac", team: "independent" } }],
+    log: []
+  };
+  assert.equal(engine.transitionPhase(state, "discussion").ok, false);
+  const resolved = engine.transitionPhase({ ...state, nightResolved: true }, "discussion");
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.state.phase, "discussion");
+});
