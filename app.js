@@ -129,7 +129,7 @@ function nextReveal(){
 }
 function showBoard(){$("revealPanel").classList.add("hidden");$("boardPanel").classList.remove("hidden");$("resultPanel").classList.add("hidden");renderBoard()}
 let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorGainNode=null,narratorSources=[],narratorNextPlayAt=0,narratorGenerating=false,narratorFallbackSpeaking=false;
-let nightFlowBusy=false,customNightVoiceBusy=false;
+let nightFlowBusy=false,customNightVoiceBusy=false,nightRoleTimerInterval=null;
 function setNarration(text){$("narration").textContent=text}
 function narratorStatus(text,progress=null){
  const status=$("voiceStatus");if(status)status.textContent=text;
@@ -563,6 +563,7 @@ function renderNightFlowUI(){
   nav.innerHTML='<div class="night-flow-progress"><div><span>'+(lang==="fa"?"ترتیب شب":"NIGHT SEQUENCE")+'</span><b>'+done+'/'+total+'</b></div><progress max="'+Math.max(1,total)+'" value="'+done+'"></progress></div>'+
    '<div class="night-flow-current"><p class="eyebrow">'+(lang==="fa"?"نوبت فعلی":"CURRENT ROLE")+'</p><h3>'+esc(title)+'</h3><p>'+esc(lang==="fa"?step.wakeFa:step.wakeEn)+'</p>'+(note?'<small>'+esc(note)+'</small>':"")+
    (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+'</div>'+
+    '<div class="night-role-timer"><div class="night-role-timer-readout"><span>'+(lang==="fa"?"زمان این نقش":"ROLE TIMER")+'</span><strong id="nightRoleTimerValue">--:--</strong></div><div class="night-role-timer-controls"><select id="nightRoleTimerDuration" aria-label="'+(lang==="fa"?"مدت تایمر نقش":"Role timer duration")+'"><option value="30">۳۰ ثانیه</option><option value="45">۴۵ ثانیه</option><option value="60" selected>۶۰ ثانیه</option><option value="90">۹۰ ثانیه</option><option value="120">۱۲۰ ثانیه</option></select><button type="button" class="btn quiet" data-role-timer-start="1">'+(lang==="fa"?"شروع تایمر":"Start timer")+'</button><button type="button" class="btn quiet" data-role-timer-pause="1">'+(lang==="fa"?"توقف تایمر":"Pause timer")+'</button><button type="button" class="btn quiet" data-role-timer-resume="1">'+(lang==="fa"?"ادامه تایمر":"Resume timer")+'</button></div></div>'+
    '<div class="night-flow-actions">'+(paused?'<button type="button" class="btn primary" data-night-resume="1">'+(lang==="fa"?"ادامه جریان شب":"Resume night flow")+'</button>':
     '<button type="button" class="btn quiet" data-night-pause="1">'+(lang==="fa"?"توقف جریان شب":"Pause night flow")+'</button><button type="button" class="btn quiet" data-night-skip="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"بدون اقدام / رد نقش":"Skip role")+'</button><button type="button" class="btn primary" data-night-next="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"ثبت و نقش بعدی ←":"Confirm & next →")+'</button>')+'</div>';
   if(nightFlowBusy&&!paused)nav.querySelectorAll('button:not([data-night-pause])').forEach(button=>button.disabled=true);
@@ -573,6 +574,41 @@ function renderNightFlowUI(){
   nav.innerHTML='<div class="night-flow-complete"><strong>'+(lang==="fa"?"عملیات شب تکمیل شد.":"Night actions completed.")+'</strong></div>';
  }else nav.innerHTML='<p class="fineprint">'+(lang==="fa"?"وضعیت جریان شب در دسترس نیست.":"Night flow state is unavailable.")+'</p>';
  const np=$("nostradamusPanel");if(np)np.classList.toggle("hidden",!(game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
+}
+function renderNightRoleTimer(){
+ const value=$("nightRoleTimerValue"),start=$("[data-role-timer-start]"),pause=$("[data-role-timer-pause]"),resume=$("[data-role-timer-resume]");
+ if(!value||!game?.nightFlow||!window.MiniMafiaNightScheduler)return;
+ const timer=window.MiniMafiaNightScheduler.getTimerState(game.nightFlow);
+ const seconds=Math.ceil(timer.remainingMs/1000);
+ value.textContent=timer.active||timer.expired?String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0"):"--:--";
+ value.classList.toggle("expired",timer.expired);
+ if(start)start.disabled=timer.status==="running"||timer.status==="paused";
+ if(pause)pause.disabled=timer.status!=="running";
+ if(resume)resume.disabled=timer.status!=="paused";
+}
+function stopNightRoleTimerTicker(){
+ if(nightRoleTimerInterval){clearInterval(nightRoleTimerInterval);nightRoleTimerInterval=null}
+}
+function startNightRoleTimerTicker(){
+ stopNightRoleTimerTicker();
+ nightRoleTimerInterval=setInterval(()=>{
+  if(!game?.nightFlow||game.phase!=="night"){stopNightRoleTimerTicker();return}
+  const state=window.MiniMafiaNightScheduler.getTimerState(game.nightFlow);
+  if(state.expired&&game.nightFlow.timer?.status==="running"){
+   const paused=window.MiniMafiaNightScheduler.pauseTimer(game.nightFlow);
+   if(paused.ok){game.nightFlow=paused.session;game.nightFlow.timerExpiredAnnounced=true;save();announceAndWait(lang==="fa"?"زمان این نقش به پایان رسید. گرداننده می‌تواند عملیات را ثبت کند.":"This role's time has ended. The moderator can now confirm the action.");}
+  }
+  renderNightRoleTimer();
+ },250);
+}
+function handleNightRoleTimer(action){
+ if(!game?.nightFlow||!window.MiniMafiaNightScheduler)return;
+ let result;
+ if(action==="start")result=window.MiniMafiaNightScheduler.startTimer(game.nightFlow,Number($("nightRoleTimerDuration")?.value||60));
+ else if(action==="pause")result=window.MiniMafiaNightScheduler.pauseTimer(game.nightFlow);
+ else if(action==="resume")result=window.MiniMafiaNightScheduler.resumeTimer(game.nightFlow);
+ if(!result?.ok){if(result?.error)toast(result.error);return}
+ snapshot();game.nightFlow=result.session;save();renderNightRoleTimer();startNightRoleTimerTicker();
 }
 function stopNightFlowIfPaused(){
  if(!nightFlowIsPaused())return false;
@@ -965,6 +1001,13 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
 });$("nightActionsPanel").addEventListener("click",e=>{
  const action=e.target.closest("[data-custom-night-action]");
  if(action){resolveCustomNightAction(action.dataset.customNightAction);return}
+ const roleTimer=e.target.closest("[data-role-timer-start],[data-role-timer-pause],[data-role-timer-resume]");
+ if(roleTimer){
+  if(roleTimer.dataset.roleTimerStart!==undefined)handleNightRoleTimer("start");
+  else if(roleTimer.dataset.roleTimerPause!==undefined)handleNightRoleTimer("pause");
+  else if(roleTimer.dataset.roleTimerResume!==undefined)handleNightRoleTimer("resume");
+  return;
+ }
  const flowControl=e.target.closest("[data-night-next],[data-night-skip],[data-night-pause],[data-night-resume]");
  if(flowControl){
   if(flowControl.dataset.nightNext!==undefined){advanceNightFlow(false);return}
