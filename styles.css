@@ -453,3 +453,45 @@ body:before{
  .role-editor-actions{flex-direction:column-reverse}
  .role-editor-actions button{width:100%}
 }
+
+
+/* Scenario library and data-driven custom scenario editor */
+.scenario-library-section{margin-top:22px;overflow:hidden}
+.scenario-library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.scenario-library-card{min-width:0;padding:17px;border:1px solid #2b5159;border-radius:15px;background:linear-gradient(145deg,#10212a,#0a1119);box-shadow:0 12px 30px #0003}
+.scenario-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.scenario-card-top .eyebrow{margin-bottom:5px;font-size:9px}
+.scenario-card-top h3{margin:0;color:#eaffff;font-size:18px}
+.scenario-card-count{white-space:nowrap;padding:6px 9px;border:1px solid #3a656b;border-radius:8px;color:#8ef7ed;background:#0b1c22;font-size:11px}
+.scenario-library-card>p{min-height:44px;margin:12px 0;color:#9eb5b9;font-size:11px;line-height:1.9}
+.scenario-card-meta{display:flex;flex-wrap:wrap;gap:7px}
+.scenario-card-meta span{padding:5px 8px;border:1px solid #29444a;border-radius:8px;background:#0b171d;color:#aac7cb;font-size:10px}
+.scenario-card-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid #29464d}
+.scenario-card-actions .btn,.scenario-card-actions .ghost{min-height:36px;padding:7px 11px;font-size:10px}
+.scenario-editor-card{width:min(820px,100%)}
+.scenario-role-selector{margin:20px 0}
+.scenario-role-selector h3{margin:0 0 4px;color:#8ef7ed;font-size:16px}
+.scenario-role-selector>.muted{margin:0 0 12px;font-size:11px}
+.scenario-role-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scenario-role-slot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 11px;border:1px solid #29464d;border-radius:11px;background:#0b171e}
+.scenario-role-slot>label{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.scenario-role-slot>label input{width:16px;height:16px;margin-top:2px;flex-shrink:0;accent-color:#63e8dc}
+.scenario-role-slot>label b,.scenario-role-slot>label small{display:block;overflow-wrap:anywhere}
+.scenario-role-slot>label b{font-size:11px;color:#e4ffff}
+.scenario-role-slot>label small{margin-top:3px;color:#8ba9ae;font-size:9px}
+.scenario-role-slot>input{width:58px;min-width:58px;min-height:34px;padding:5px;background:#080e14;border:1px solid #31535a;border-radius:8px;color:#eaffff;font-size:12px}
+.scenario-role-slot>input:disabled{opacity:.3}
+#scenarioFillerRole{width:100%;min-height:44px;padding:9px 11px;background:#080e14;color:#eaffff;border:1px solid #31535a;border-radius:10px;font:12px Tahoma,sans-serif}
+.custom-winner-panel{margin:18px 0;padding:18px;border:1px solid #9a7a48;border-radius:15px;background:linear-gradient(145deg,#2c2517,#10151a)}
+.custom-winner-panel h3{margin:0 0 5px;color:#f0d7a1}
+.custom-winner-panel .muted{margin:0 0 12px}
+.custom-winner-panel .field{max-width:420px}
+.custom-winner-panel select{width:100%;min-height:44px;padding:9px 11px;background:#080e14;border:1px solid #6b5938;border-radius:9px;color:#fff}
+.custom-winner-panel .btn{margin-top:12px}
+@media(max-width:850px){.scenario-library-grid{grid-template-columns:1fr}}
+@media(max-width:620px){
+ .scenario-library-grid,.scenario-role-slots{grid-template-columns:1fr}
+ .scenario-card-actions .btn,.scenario-card-actions .ghost{flex:1}
+ .scenario-card-top h3{font-size:16px}
+ .scenario-card-count{font-size:10px}
+}

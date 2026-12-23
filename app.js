@@ -10,14 +10,11 @@ const dict=()=>lang==="fa"?fa:en;
 function tr(key){return dict()[key]||key}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
-function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";document.querySelectorAll("[data-i18n]").forEach(el=>{const key=el.dataset.i18n;el.innerHTML=tr(key)});$("langBtn").textContent=lang==="fa"?"EN":"فا";$("scenario").options[0].text="پدرخوانده";$("scenario").options[1].text="زودیاک";$("scenario").options[2].text=lang==="fa"?"کلاسیک":"Classic";$("assignment").options[0].text=tr("random");$("assignment").options[1].text=tr("manual");renderRoster()}
+function applyLanguage(){document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";document.querySelectorAll("[data-i18n]").forEach(el=>{const key=el.dataset.i18n;el.innerHTML=tr(key)});$("langBtn").textContent=lang==="fa"?"EN":"فا";$("scenario").options[0].text="پدرخوانده";$("scenario").options[1].text="زودیاک";$("scenario").options[2].text=lang==="fa"?"کلاسیک":"Classic";$("assignment").options[0].text=tr("random");$("assignment").options[1].text=tr("manual");renderScenarioOptions();renderRoster()}
 function rolePool(scenario,n,teamCount){
- if(scenario==="classic"&&window.MiniMafiaEngine){
-  return window.MiniMafiaEngine.buildClassicDeck(n,teamCount)||[];
- }
- if((scenario==="godfather"||scenario==="zodiac")&&window.MiniMafiaEngine){
-  return window.MiniMafiaEngine.buildDeck(scenario,n)||[];
- }
+ if(scenario.startsWith("custom:"))return window.MiniMafiaScenarioLibrary?.buildDeck(scenario.slice(7),n)||[];
+ if(scenario==="classic"&&window.MiniMafiaEngine)return window.MiniMafiaEngine.buildClassicDeck(n,teamCount)||[];
+ if((scenario==="godfather"||scenario==="zodiac")&&window.MiniMafiaEngine)return window.MiniMafiaEngine.buildDeck(scenario,n)||[];
  const secret=scenario==="zodiac"?["زودیاک","پدرخوانده","جادوگر","عضو تیم مخفی"]:["مافیای ارشد","عضو مافیا"];
  const town=scenario==="zodiac"?["پزشک","کارآگاه","محافظ","شهروند"]:["پزشک","کارآگاه","شهروند"];
  const roles=[];for(let i=0;i<teamCount;i++)roles.push({name:secret[i%secret.length],team:"secret",desc:"عضو تیم مخفی؛ توانایی‌ها را فقط در چارچوب قواعد همین سناریو اجرا کنید."});
@@ -26,7 +23,16 @@ function rolePool(scenario,n,teamCount){
 }
 function renderScenarioGuide(){
  const panel=$("scenarioGuide");if(!panel)return;
- const scenario=window.MiniMafiaEngine?.getScenario($("scenario").value);
+ const selectedScenario=$("scenario").value;
+ if(selectedScenario.startsWith("custom:")){
+  const custom=window.MiniMafiaScenarioLibrary?.get(selectedScenario.slice(7));
+  if(!custom){panel.innerHTML='<p class="fineprint">این سناریو پیدا نشد.</p>';return}
+  const roleCards=custom.roleSlots.map(slot=>'<article class="guide-role"><div class="guide-role-head"><strong>'+esc(slot.role.name)+' × '+slot.count+'</strong><span class="guide-team '+esc(slot.role.team)+'">'+esc(roleTeamLabel(slot.role.team))+'</span></div><p>'+esc(slot.role.description||"")+'</p></article>').join("");
+  const order=(custom.nightOrder||[]).map(step=>'<li>'+esc(step.label)+' · '+(lang==="fa"?"مدیریت دستی":"Manual")+'</li>').join("");
+  panel.innerHTML='<div class="guide-head"><div><p class="eyebrow">CUSTOM SCENARIO</p><h3>'+esc(custom.name)+'</h3><p class="muted">'+esc(custom.description)+'</p></div><span class="guide-range">'+custom.minPlayers+'–'+custom.maxPlayers+' '+(lang==="fa"?"بازیکن":"players")+'</span></div><div class="guide-grid"><section><h4>ترکیب نقش‌ها</h4><div class="guide-roles">'+roleCards+'</div></section><section><h4>ترتیب شب پیشنهادی</h4><ol class="guide-order">'+order+'</ol><p class="fineprint">توانایی‌های سفارشی در این نسخه به‌صورت دستی مدیریت می‌شوند.</p><p class="fineprint">قانون پیروزی: '+(custom.winnerRule==="mafia_parity"?"برابری مافیا و شهروندان":"تصمیم گرداننده")+'</p></section></div><p class="fineprint">تعداد پیشنهادی: '+custom.recommendedPlayers+'</p>';
+  return;
+ }
+ const scenario=window.MiniMafiaEngine?.getScenario(selectedScenario);
  if(!scenario){panel.innerHTML='<p class="fineprint">'+(lang==="fa"?"راهنمای این سناریو هنوز آماده نیست.":"A guide for this scenario is not available yet.")+'</p>';return}
  const fa=lang==="fa";
  const teamLabel=team=>({town:fa?"شهروندان":"Town",mafia:fa?"مافیا":"Mafia",secret:fa?"تیم مخفی":"Secret team",independent:fa?"مستقل":"Independent"}[team]||team);
@@ -48,15 +54,17 @@ function renderScenarioGuide(){
 }
 function renderRoster(){
  const scenarioId=$("scenario").value;
- const minPlayers=scenarioId==="godfather"?11:scenarioId==="zodiac"?10:5;
- const maxPlayers=59;
+ const customScenario=scenarioId.startsWith("custom:")?window.MiniMafiaScenarioLibrary?.get(scenarioId.slice(7)):null;
+ const baseScenario=customScenario||window.MiniMafiaEngine?.getScenario(scenarioId);
+ const minPlayers=customScenario?.minPlayers??baseScenario?.minPlayers??(scenarioId==="godfather"?11:scenarioId==="zodiac"?10:5);
+ const maxPlayers=customScenario?.maxPlayers??baseScenario?.maxPlayers??59;
  $("playerCount").min=minPlayers;$("playerCount").max=maxPlayers;
  const count=Math.max(minPlayers,Math.min(maxPlayers,Number($("playerCount").value)||minPlayers));
  $("playerCount").value=count;
  while(names.length<count)names.push((lang==="fa"?"بازیکن ":"Player ")+(names.length+1));
  names=names.slice(0,count);
  const teamField=$("teamCount").closest("label");
- if(teamField)teamField.classList.toggle("hidden",scenarioId==="godfather"||scenarioId==="zodiac");
+ if(teamField)teamField.classList.toggle("hidden",scenarioId!=="classic");
  $("playerCounter").textContent=names.length+" / ۵۹";
  const root=$("roster");root.innerHTML="";
  const pool=rolePool($("scenario").value,count,Number($("teamCount").value)||Math.max(1,Math.floor(count/4)));
@@ -93,14 +101,21 @@ function secureRandomIndex(max){
  return Math.floor(Math.random()*max);
 }
 function startGame(){
- const n=names.length,team=Number($("teamCount").value),scenario=$("scenario").value;
- const minPlayers=scenario==="godfather"?11:scenario==="zodiac"?10:5,maxPlayers=59;
- if(n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||
-  (scenario==="classic"&&(team<1||team*2>=n))||
-  ((scenario!=="godfather"&&scenario!=="zodiac"&&scenario!=="classic")&&(team<1||team>=n))){toast(tr("invalid"));return}
- const deck=rolePool(scenario,n,team);if(!deck||deck.length!==n){toast(lang==="fa"?"برای ترکیب مرجع پدرخوانده حداقل ۱۱ بازیکن لازم است.":"The reference Godfather setup requires at least 11 players.");return}let assigned;if($("assignment").value==="random")assigned=shuffle(deck);else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
+ const n=names.length,team=Number($("teamCount").value),selectedScenario=$("scenario").value;
+ const custom=selectedScenario.startsWith("custom:"),customConfig=custom?window.MiniMafiaScenarioLibrary?.get(selectedScenario.slice(7)):null;
+ const scenario=custom?"custom":selectedScenario;
+ const minPlayers=custom?(customConfig?.minPlayers??60):(scenario==="godfather"?11:scenario==="zodiac"?10:5);
+ const maxPlayers=custom?(customConfig?.maxPlayers??0):59;
+ if((custom&&!customConfig)||n<minPlayers||n>maxPlayers||names.some(x=>!x.trim())||(!custom&&scenario==="classic"&&(team<1||team*2>=n))){
+  toast(lang==="fa"?"تعداد بازیکنان یا تنظیمات سناریو معتبر نیست.":"Player count or scenario settings are invalid.");return;
+ }
+ const deck=rolePool(selectedScenario,n,team);
+ if(!deck||deck.length!==n){toast(lang==="fa"?"ترکیب نقش‌ها با تعداد بازیکنان هماهنگ نیست؛ نقش تکمیل‌کننده و تعداد نقش‌ها را بررسی کن.":"Role composition does not match the player count; check the role slots and filler role.");return}
+ let assigned;
+ if($("assignment").value==="random")assigned=shuffle(deck);
+ else{const picks=names.map((_,i)=>manualRoles[i]??i);if(new Set(picks).size!==n||picks.some(x=>x<0||x>=n)){toast(lang==="fa"?"در حالت دستی هر جایگاه نقش را دقیقاً یک‌بار انتخاب کن.":"In manual mode, assign each role slot exactly once.");return}assigned=picks.map(i=>deck[i])}
  clearSavedGame();
- game={scenario,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false,dayCandidates:[],defenseIndex:0,revoteCandidates:null,voteRecords:{},voteRound:"initial",dayResultResolved:false,lastMoveDeckRemaining:scenario==="godfather"?window.MiniMafiaEngine.LAST_MOVE_CARDS.map(card=>card.id):[],pendingLastMovePlayerId:null,lastMoveCardId:null,lastMoveResolved:false,lastMoveHistory:[],speakerDurationSeconds:60};
+ game={scenario,scenarioSnapshot:custom?customConfig:null,players:names.map((name,i)=>({id:"p"+(i+1),name:name.trim(),seat:i+1,role:assigned[i],alive:true,vote:null,abilityUses:{}})),phase:"reveal",revealIndex:0,round:1,log:[],winner:null,nostradamusAlignment:null,zodiacChaosChoice:null,previousMatadorTargetId:null,mafiaPreviouslyEliminated:false,nightResolved:false,dayCandidates:[],defenseIndex:0,revoteCandidates:null,voteRecords:{},voteRound:"initial",dayResultResolved:false,lastMoveDeckRemaining:scenario==="godfather"?window.MiniMafiaEngine.LAST_MOVE_CARDS.map(card=>card.id):[],pendingLastMovePlayerId:null,lastMoveCardId:null,lastMoveResolved:false,lastMoveHistory:[],speakerDurationSeconds:60};
  undoStack=[];log(tr("started"));log(tr("roleAssigned"));save();$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=$("scenario").selectedOptions[0].text;showReveal();renderGame();
 }
 function showReveal(){$("revealPanel").classList.remove("hidden");$("boardPanel").classList.add("hidden");$("resultPanel").classList.add("hidden");const p=game.players[game.revealIndex];$("revealPlayer").textContent=p.name+" · "+tr("seat")+" "+p.seat;$("roleInfo").classList.add("hidden");$("revealBtn").classList.remove("hidden");$("nextRevealBtn").classList.add("hidden")}
@@ -211,6 +226,17 @@ function renderBoard(){
  if(nostradamusPanel)nostradamusPanel.classList.toggle("hidden",!(isNight&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
  const chaosPanel=$("zodiacChaosPanel");
  if(chaosPanel)chaosPanel.classList.toggle("hidden",!(game.scenario==="zodiac"&&game.players.filter(p=>p.alive).length===3&&game.players.some(p=>p.alive&&p.role.team==="independent")&&game.zodiacChaosChoice===null));
+ const customWinnerPanel=$("customWinnerPanel");
+ if(customWinnerPanel){
+  const manualCustom=game.scenario==="custom"&&game.scenarioSnapshot?.winnerRule==="manual";
+  customWinnerPanel.classList.toggle("hidden",!manualCustom);
+  if(manualCustom){
+   const select=$("customWinnerChoice"),previous=select.value;
+   const labels={town:lang==="fa"?"شهروندان":"Town",mafia:lang==="fa"?"مافیا":"Mafia",independent:lang==="fa"?"مستقل":"Independent"};
+   select.innerHTML='<option value="">'+(lang==="fa"?"انتخاب تیم":"Select team")+'</option>'+game.scenarioSnapshot.factions.map(team=>'<option value="'+esc(team)+'">'+esc(labels[team]||team)+'</option>').join("");
+   if(game.scenarioSnapshot.factions.includes(previous))select.value=previous;
+  }
+ }
  $("nextPhaseBtn").textContent=isNight?tr("toDay"):game.phase==="discussion"?(lang==="fa"?"شروع نامزدگیری":"Start nominations"):(lang==="fa"?"شروع شب بعد":"Start next night");
  if(isNight)setNarration(tr("nightStart"));
  else if(game.phase==="discussion")setNarration(tr("dayStart"));
@@ -397,6 +423,11 @@ function eliminate(index,reason,skipSnapshot=false){
 }
 
 function checkWinner(){
+ if(game.scenario==="custom"){
+  if(game.scenarioSnapshot?.winnerRule!=="mafia_parity")return null;
+  const alive=game.players.filter(p=>p.alive),mafia=alive.filter(p=>p.role.team==="mafia").length,town=alive.filter(p=>p.role.team==="town").length;
+  if(mafia===0)return tr("citizen");if(mafia>=town)return tr("secretTeam");return null;
+ }
  if(game.scenario==="zodiac"&&window.MiniMafiaEngine){
   const winner=window.MiniMafiaEngine.evaluateZodiacWinner(game.players,game.zodiacChaosChoice);
   return winner==="town"?tr("citizen"):winner==="mafia"?tr("secretTeam"):winner==="zodiac"?(lang==="fa"?"زودیاک":"Zodiac"):null;
@@ -546,6 +577,7 @@ function changePhase(){
   toast(lang==="fa"?"ابتدا نوبت صحبت همهٔ بازیکنان مجاز را کامل کن.":"Complete all eligible speaking turns first.");return;
  }
  if(current==="night"&&(game.scenario==="godfather"||game.scenario==="classic")&&!game.nightResolved){toast(lang==="fa"?"ابتدا اقدامات شب را پردازش کن.":"Resolve night actions first.");return}
+ if(current==="night"&&game.scenario==="custom"&&!game.nightResolved){toast(lang==="fa"?"ابتدا نتیجهٔ دستی شب را ثبت کن.":"Record the manual night result first.");return}
  if(current==="night"&&game.scenario==="godfather"&&game.round===1&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")&&game.nostradamusAlignment===null){
   const alignment=$("nostradamusAlignment")?.value||"";
   if(!["town","mafia"].includes(alignment)){toast(lang==="fa"?"ابتدا انتخاب هم‌پیمانی نوستراداموس را ثبت کن.":"Record Nostradamus's alignment first.");return}
@@ -643,10 +675,27 @@ $("scenarioGuideToggle").addEventListener("click",()=>{
 $("roster").addEventListener("click",e=>{const up=e.target.dataset.up,down=e.target.dataset.down;if(up!==undefined&&Number(up)>0){const i=Number(up);[names[i-1],names[i]]=[names[i],names[i-1]];renderRoster()}if(down!==undefined&&Number(down)<names.length-1){const i=Number(down);[names[i+1],names[i]]=[names[i],names[i+1]];renderRoster()}});
 $("resetNames").addEventListener("click",()=>{names=names.map((_,i)=>(lang==="fa"?"بازیکن ":"Player ")+(i+1));try{localStorage.setItem("mini_mafia_names",JSON.stringify(names))}catch{}renderRoster()});
 $("startGame").addEventListener("click",startGame);$("revealBtn").addEventListener("click",revealRole);$("nextRevealBtn").addEventListener("click",nextReveal);
-$("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{const v=$("nightTarget").value;if(v!=="")eliminate(Number(v),"night");else toast(tr("noElimination"))});$("nightActionsPanel").addEventListener("click",e=>{
+$("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEventListener("click",()=>{
+ const value=$("nightTarget").value;
+ if(game.scenario==="custom"){
+  if(game.nightResolved){toast(lang==="fa"?"نتیجهٔ شب قبلاً ثبت شده است.":"Night result already recorded.");return}
+  snapshot();game.nightResolved=true;
+  if(value!==""){const index=Number(value),target=game.players[index];if(!target||!target.alive){undoStack.pop();game.nightResolved=false;toast(lang==="fa"?"بازیکن هدف معتبر نیست.":"Invalid target.");return}eliminate(index,"night",true)}
+  else{log(lang==="fa"?"شب بدون حذف پایان یافت.":"Night ended without an elimination.");save();renderBoard()}
+  return;
+ }
+ if(value!=="")eliminate(Number(value),"night");else toast(tr("noElimination"));
+});$("nightActionsPanel").addEventListener("click",e=>{
  if(e.target.id==="resolveNightBtn")resolveNightActions();
  if(e.target.id==="viewDetectiveReport")$("detectiveReportResult")?.classList.toggle("hidden");
 });$("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
+$("resolveCustomWinner")?.addEventListener("click",()=>{
+ if(game?.scenario!=="custom"||game.scenarioSnapshot?.winnerRule!=="manual")return;
+ const team=$("customWinnerChoice").value;
+ if(!team||!game.scenarioSnapshot.factions.includes(team)){toast("تیم برنده را انتخاب کن.");return}
+ const labels={town:lang==="fa"?"شهروندان":"Town",mafia:lang==="fa"?"مافیا":"Mafia",independent:lang==="fa"?"مستقل":"Independent"};
+ snapshot();game.winner=labels[team]||team;log(lang==="fa"?"برندهٔ سناریوی سفارشی توسط گرداننده تعیین شد: "+game.winner:"Custom scenario winner selected by moderator: "+game.winner);save();showWinner();
+});
 $("lastMovePanel").addEventListener("click",e=>{
  const button=e.target.closest("[data-draw-lastmove],[data-apply-lastmove],[data-finish-lastmove]");
  if(!button)return;
@@ -730,7 +779,7 @@ $("resumeSavedGame").addEventListener("click",()=>{
    :Math.max(0,Math.ceil(restoreTimerSnapshot.remainingMs/1000));
  }else seconds=300;
  updateTimer();$("resumeCard").classList.add("hidden");$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");
- $("gameTitle").textContent=game.scenario==="godfather"?"پدرخوانده":game.scenario==="zodiac"?"زودیاک":"کلاسیک";
+ $("gameTitle").textContent=game.scenario==="custom"?(game.scenarioSnapshot?.name||"سناریوی اختصاصی"):game.scenario==="godfather"?"پدرخوانده":game.scenario==="zodiac"?"زودیاک":"کلاسیک";
  if(game.winner||game.phase==="finished")showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame();
  if(restoreTimerSnapshot?.running&&seconds>0)startTimer();
 });
@@ -749,7 +798,7 @@ try{
   if(!Array.isArray(savedGame.dayCandidates))savedGame.dayCandidates=[];
   if(!savedGame.voteRecords)savedGame.voteRecords={};
   savedGameCandidate=savedGame;
-  $("resumeSummary").textContent=(savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":savedGame.phase==="nomination"?"نامزدگیری":savedGame.phase==="defense"?"دفاعیه":savedGame.phase==="last_move"?"کارت حرکت آخر":"رأی‌گیری");
+  $("resumeSummary").textContent=(savedGame.scenario==="custom"?(savedGame.scenarioSnapshot?.name||"سناریوی اختصاصی"):savedGame.scenario==="godfather"?"پدرخوانده":savedGame.scenario==="zodiac"?"زودیاک":"کلاسیک")+" · "+savedGame.players.length+" بازیکن · "+(savedGame.phase==="reveal"?"توزیع نقش":savedGame.phase==="night"?"شب "+savedGame.round:savedGame.phase==="discussion"?"گفت‌وگوی روز":savedGame.phase==="nomination"?"نامزدگیری":savedGame.phase==="defense"?"دفاعیه":savedGame.phase==="last_move"?"کارت حرکت آخر":"رأی‌گیری");
   $("resumeCard").classList.remove("hidden");
  }
 }catch(error){console.warn("Saved game recovery failed validation:",error)}
@@ -841,3 +890,63 @@ document.querySelectorAll("[data-role-editor-close]").forEach(button=>button.add
 $("roleEditorOverlay")?.addEventListener("click",event=>{if(event.target.id==="roleEditorOverlay")closeRoleEditor()});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("roleEditorOverlay")&&!$("roleEditorOverlay").classList.contains("hidden"))closeRoleEditor()});
 renderRoleLibrary();
+
+
+// Custom scenario composer. Each saved scenario contains immutable role-definition snapshots.
+let editingScenarioId=null;
+function renderScenarioOptions(){
+ const select=$("scenario"),selected=select.value,lib=window.MiniMafiaScenarioLibrary;if(!select||!lib)return;
+ [...select.options].filter(option=>option.dataset.customScenario==="true").forEach(option=>option.remove());
+ lib.list().forEach(scenario=>{const option=document.createElement("option");option.value="custom:"+scenario.id;option.textContent=scenario.name;option.dataset.customScenario="true";select.append(option)});
+ select.value=[...select.options].some(option=>option.value===selected)?selected:"classic";
+}
+function renderScenarioLibrary(){
+ const grid=$("scenarioLibraryGrid"),lib=window.MiniMafiaScenarioLibrary;if(!grid||!lib)return;
+ const scenarios=lib.list();
+ if(!scenarios.length){grid.innerHTML='<div class="role-library-empty"><span>◇</span><h3>هنوز سناریوی اختصاصی نساخته‌ای.</h3><p>ابتدا چند شخصیت بساز و بعد ترکیبشان را ذخیره کن.</p></div>';return}
+ grid.innerHTML=scenarios.map(s=>'<article class="scenario-library-card"><div class="scenario-card-top"><div><p class="eyebrow">CUSTOM SCENARIO</p><h3>'+esc(s.name)+'</h3></div><span class="scenario-card-count">'+s.minPlayers+'–'+s.maxPlayers+' نفر</span></div><p>'+esc(s.description)+'</p><div class="scenario-card-meta"><span>'+s.roleSlots.length+' نوع نقش</span><span>'+s.factions.length+' تیم</span><span>'+(s.winnerRule==="manual"?"برنده با تصمیم گرداننده":"برابری دو تیم")+'</span></div><div class="scenario-card-actions"><button class="btn primary" type="button" data-scenario-play="'+esc(s.id)+'">انتخاب برای میز</button><button class="btn quiet" type="button" data-scenario-edit="'+esc(s.id)+'">ویرایش</button><button class="ghost danger-ghost" type="button" data-scenario-delete="'+esc(s.id)+'">حذف</button></div></article>').join("");
+}
+function renderScenarioRoleSlots(existing){
+ const host=$("scenarioRoleSlots"),lib=window.MiniMafiaRoleLibrary,active=lib.list().filter(role=>role.active),saved=existing?.roleSlots||[],roles=active.slice(),selected=new Map(saved.map(slot=>[slot.roleId,slot.count]));
+ saved.forEach(slot=>{if(!roles.some(role=>role.id===slot.roleId))roles.push({...slot.role,archivedSnapshot:true})});
+ if(existing?.fillerRoleId&&existing.fillerRole&&!roles.some(role=>role.id===existing.fillerRoleId))roles.push({...existing.fillerRole,archivedSnapshot:true});
+ if(!roles.length){host.innerHTML='<p class="fineprint">ابتدا در کتابخانه شخصیت بساز.</p>';return}
+ host.innerHTML=roles.map(role=>{const checked=selected.has(role.id),count=selected.get(role.id)||1,labels={town:"شهروند",mafia:"مافیا",independent:"مستقل"};
+  return '<div class="scenario-role-slot"><label><input type="checkbox" data-scenario-role="'+esc(role.id)+'" '+(checked?"checked":"")+'><span><b>'+esc(role.name)+'</b><small>'+esc(labels[role.team]||role.team)+(role.archivedSnapshot?" · نسخهٔ ذخیره‌شده":"")+'</small></span></label><input type="number" min="1" max="59" value="'+count+'" data-scenario-count="'+esc(role.id)+'" '+(checked?"":"disabled")+'></div>'
+ }).join("");
+ const filler=$("scenarioFillerRole"),previous=existing?.fillerRoleId||"";
+ filler.innerHTML='<option value="">بدون نقش تکمیل‌کننده</option>'+roles.map(role=>'<option value="'+esc(role.id)+'">'+esc(role.name)+(role.archivedSnapshot?" · نسخهٔ ذخیره‌شده":"")+'</option>').join("");filler.value=previous;
+}
+function closeScenarioEditor(){$("scenarioEditorOverlay").classList.add("hidden");$("scenarioEditorOverlay").setAttribute("aria-hidden","true");$("scenarioEditorForm").reset();editingScenarioId=null}
+function openScenarioEditor(id){
+ const lib=window.MiniMafiaScenarioLibrary,scenario=id?lib.get(id):null;if(id&&!scenario){toast("سناریو پیدا نشد.");return}
+ if(!window.MiniMafiaRoleLibrary.list().length){toast("ابتدا حداقل دو شخصیت از تیم‌های متفاوت بساز.");return}
+ editingScenarioId=scenario?.id||null;$("scenarioEditorForm").reset();$("scenarioEditorTitle").textContent=scenario?"ویرایش سناریو":"ساخت سناریوی اختصاصی";
+ $("scenarioId").value=scenario?.id||lib.createId();$("scenarioName").value=scenario?.name||"";$("scenarioDescription").value=scenario?.description||"";
+ $("scenarioMinPlayers").value=scenario?.minPlayers??5;$("scenarioMaxPlayers").value=scenario?.maxPlayers??5;$("scenarioRecommendedPlayers").value=scenario?.recommendedPlayers??5;
+ $("scenarioWinnerRule").value=scenario?.winnerRule||"manual";renderScenarioRoleSlots(scenario);
+ $("scenarioEditorOverlay").classList.remove("hidden");$("scenarioEditorOverlay").setAttribute("aria-hidden","false");$("scenarioName").focus();
+}
+function collectScenarioForm(){
+ const roleSlots=[...document.querySelectorAll("[data-scenario-role]:checked")].map(check=>({roleId:check.dataset.scenarioRole,count:Number(document.querySelector('[data-scenario-count="'+check.dataset.scenarioRole+'"]')?.value)}));
+ return {id:$("scenarioId").value,name:$("scenarioName").value,description:$("scenarioDescription").value,minPlayers:Number($("scenarioMinPlayers").value),maxPlayers:Number($("scenarioMaxPlayers").value),recommendedPlayers:Number($("scenarioRecommendedPlayers").value),winnerRule:$("scenarioWinnerRule").value,roleSlots,fillerRoleId:$("scenarioFillerRole").value};
+}
+$("scenarioLibraryAddBtn")?.addEventListener("click",()=>openScenarioEditor());
+$("scenarioLibraryGrid")?.addEventListener("click",event=>{
+ const play=event.target.closest("[data-scenario-play]"),edit=event.target.closest("[data-scenario-edit]"),remove=event.target.closest("[data-scenario-delete]");
+ if(play){$("scenario").value="custom:"+play.dataset.scenarioPlay;renderScenarioOptions();$("scenario").value="custom:"+play.dataset.scenarioPlay;manualRoles=[];renderRoster();if(!$("scenarioGuide").classList.contains("hidden"))renderScenarioGuide();$("scenario").scrollIntoView({behavior:"smooth",block:"center"});return}
+ if(edit){openScenarioEditor(edit.dataset.scenarioEdit);return}
+ if(remove){const scenario=window.MiniMafiaScenarioLibrary.get(remove.dataset.scenarioDelete);if(!scenario||!confirm("سناریوی «"+scenario.name+"» حذف شود؟"))return;const result=window.MiniMafiaScenarioLibrary.remove(scenario.id);if(result.ok){renderScenarioLibrary();renderScenarioOptions();toast("سناریو حذف شد.")}else toast(result.error)}
+});
+$("scenarioEditorForm")?.addEventListener("submit",event=>{
+ event.preventDefault();const result=window.MiniMafiaScenarioLibrary.save(collectScenarioForm());
+ if(!result.ok){toast(result.error||"تنظیمات سناریو معتبر نیست.");return}
+ closeScenarioEditor();renderScenarioLibrary();renderScenarioOptions();toast("سناریو ذخیره شد.");
+});
+$("scenarioRoleSlots")?.addEventListener("change",event=>{
+ const id=event.target.dataset.scenarioRole;if(!id)return;const count=document.querySelector('[data-scenario-count="'+id+'"]');if(count)count.disabled=!event.target.checked;
+});
+document.querySelectorAll("[data-scenario-editor-close]").forEach(button=>button.addEventListener("click",closeScenarioEditor));
+$("scenarioEditorOverlay")?.addEventListener("click",event=>{if(event.target.id==="scenarioEditorOverlay")closeScenarioEditor()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("scenarioEditorOverlay")&&!$("scenarioEditorOverlay").classList.contains("hidden"))closeScenarioEditor()});
+renderScenarioOptions();renderScenarioLibrary();

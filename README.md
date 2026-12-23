@@ -58,7 +58,7 @@ Game state is stored in the browser's local storage. No server, Supabase, or ext
 
 ## Custom character library update — 2026-12-23
 
-The first custom-character milestone is now implemented on \`rebuild/mafia-plus-base\`:
+The first custom-character milestone is now implemented on `rebuild/mafia-plus-base`:
 
 - Create, edit, activate/deactivate, search, filter, and delete custom character records.
 - Store structured metadata for team, descriptions, win condition, activation condition, target rules, limitations, effect duration, night order, and ability-use limits.
@@ -66,4 +66,19 @@ The first custom-character milestone is now implemented on \`rebuild/mafia-plus-
 - Store role artwork as image Blobs in IndexedDB (PNG/JPEG/WebP, maximum 5 MiB); only small role metadata remains in localStorage.
 - The PWA shell cache includes the new role-library module.
 
-**Current boundary:** custom characters are currently a persistent library and editor. They are not yet selectable in live game role distribution; a custom scenario composer and immutable per-game rules snapshot are a separate follow-up milestone. All custom ability effects remain moderator-managed until an explicitly implemented and tested engine handler exists.
+**Current boundary:** custom characters can be composed into custom scenarios and distributed in a live game. The custom night workflow currently records a moderator-entered result (one elimination or no elimination); custom role abilities are not automatically executed and remain moderator-managed.
+
+
+## Custom scenario composer update — 2026-12-23
+
+Custom scenarios can now be created from the custom character library:
+
+- Choose custom characters and set role-slot counts.
+- Set minimum, maximum, and recommended player counts (5–59).
+- Choose an optional filler role to scale a composition within the selected range.
+- Select an automatic Town/Mafia parity winner rule only for exactly those two factions, or require the moderator to select the winner for other faction combinations.
+- Scenario records include role-definition snapshots. Starting a game copies the scenario snapshot into that game's state, so later character/scenario edits do not rewrite an active game.
+- Custom night progression currently uses a moderator-entered night result (one elimination or no elimination). Custom character abilities and per-role night actions are **not automatically executed**; their order is presented as a manual moderator guide.
+- The existing built-in Classic and Godfather engine paths remain intact. Zodiac and custom-role automation are not represented as fully automated.
+
+The CI suite validates the custom-role and custom-scenario data models and the existing engine/persistence tests. Browser IndexedDB, image selection, responsive layout, and complete game playthrough still require manual/browser QA.

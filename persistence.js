@@ -5,7 +5,7 @@
   const SLOT_KEYS = ["mini_mafia_save_a", "mini_mafia_save_b"];
   const HEAD_KEY = "mini_mafia_save_head";
   const SCHEMA_VERSION = 1;
-  const SCENARIOS = new Set(["classic", "godfather", "zodiac"]);
+  const SCENARIOS = new Set(["classic", "godfather", "zodiac", "custom"]);
   const PHASES = new Set(["setup", "reveal", "night", "discussion", "nomination", "defense", "voting", "last_move", "finished"]);
 
   function checksum(value) {
@@ -24,6 +24,18 @@
     if (!Array.isArray(game.players) || game.players.length < 5 || game.players.length > 59) return { ok: false, error: "Player count must be between 5 and 59." };
     if (game.scenario === "godfather" && game.players.length < 11) return { ok: false, error: "Godfather requires at least 11 players." };
     if (game.scenario === "zodiac" && game.players.length < 10) return { ok: false, error: "Zodiac requires at least 10 players." };
+    if (game.scenario === "custom") {
+      const snapshot = game.scenarioSnapshot;
+      if (!snapshot || snapshot.schemaVersion !== 1 || typeof snapshot.id !== "string" ||
+          !/^scenario_[a-z0-9_-]{4,80}$/.test(snapshot.id) || typeof snapshot.name !== "string" ||
+          !Number.isInteger(snapshot.minPlayers) || !Number.isInteger(snapshot.maxPlayers) ||
+          game.players.length < snapshot.minPlayers || game.players.length > snapshot.maxPlayers ||
+          !Array.isArray(snapshot.roleSlots) || !snapshot.roleSlots.length ||
+          !Array.isArray(snapshot.factions) || snapshot.factions.length < 2 ||
+          !["manual", "mafia_parity"].includes(snapshot.winnerRule)) {
+        return { ok: false, error: "Custom scenario snapshot is invalid." };
+      }
+    }
     if (!Number.isInteger(game.round) || game.round < 1) return { ok: false, error: "Round must be a positive integer." };
     if (!Array.isArray(game.log)) return { ok: false, error: "Event log must be an array." };
 
@@ -42,12 +54,77 @@
       if (ids.has(player.id) || seats.has(player.seat)) return { ok: false, error: "Player IDs and seat numbers must be unique." };
       ids.add(player.id);
       seats.add(player.seat);
+      if (game.scenario === "custom" && !game.scenarioSnapshot.roleSlots.some(slot => slot && slot.roleId === player.role.id) &&
+          game.scenarioSnapshot.fillerRoleId !== player.role.id) {
+        return { ok: false, error: "A player role is not part of the custom scenario snapshot." };
+      }
       if (player.vote !== undefined && player.vote !== null &&
           (!Number.isInteger(player.vote) || player.vote < 0 || player.vote >= game.players.length)) {
         return { ok: false, error: "A vote points outside the player list." };
       }
       if (player.abilityUses !== undefined && (!player.abilityUses || typeof player.abilityUses !== "object" || Array.isArray(player.abilityUses))) {
         return { ok: false, error: "Ability-use state is invalid." };
+      }
+    }
+    if (game.scenario === "custom") {
+      const snapshot = game.scenarioSnapshot;
+      const expectedCounts = new Map();
+      let fixedCount = 0;
+      const slotIds = new Set();
+      for (const slot of snapshot.roleSlots) {
+        if (!slot || typeof slot.roleId !== "string" || slotIds.has(slot.roleId) ||
+            !Number.isInteger(slot.count) || slot.count < 1 ||
+            !slot.role || slot.role.id !== slot.roleId ||
+            typeof slot.role.name !== "string" || !slot.role.name.trim() ||
+            !["town", "mafia", "independent"].includes(slot.role.team)) {
+          return { ok: false, error: "Custom scenario role slots are invalid." };
+        }
+        slotIds.add(slot.roleId);
+        fixedCount += slot.count;
+        expectedCounts.set(slot.roleId, slot.count);
+      }
+      const scenarioFactions = new Set(snapshot.roleSlots.map(slot => slot.role.team));
+      if (scenarioFactions.size !== snapshot.factions.length ||
+          snapshot.factions.some(team => !scenarioFactions.has(team))) {
+        return { ok: false, error: "Custom scenario faction list does not match its role slots." };
+      }
+      if (fixedCount > snapshot.minPlayers || snapshot.minPlayers < 5 || snapshot.maxPlayers > 59 ||
+          snapshot.minPlayers > snapshot.maxPlayers ||
+          !Number.isInteger(snapshot.recommendedPlayers) ||
+          snapshot.recommendedPlayers < snapshot.minPlayers || snapshot.recommendedPlayers > snapshot.maxPlayers) {
+        return { ok: false, error: "Custom scenario player range or fixed role counts are invalid." };
+      }
+      if (snapshot.fillerRoleId) {
+        if (typeof snapshot.fillerRoleId !== "string" || !snapshot.fillerRole ||
+            snapshot.fillerRole.id !== snapshot.fillerRoleId ||
+            !snapshot.factions.includes(snapshot.fillerRole.team) ||
+            snapshot.minPlayers === fixedCount && snapshot.maxPlayers === fixedCount) {
+          return { ok: false, error: "Custom scenario filler role is invalid." };
+        }
+        const fillerCount = Math.max(0, game.players.length - fixedCount);
+        if (fillerCount > 0) expectedCounts.set(snapshot.fillerRoleId,
+          (expectedCounts.get(snapshot.fillerRoleId) || 0) + fillerCount);
+      } else if (snapshot.minPlayers !== fixedCount || snapshot.maxPlayers !== fixedCount) {
+        return { ok: false, error: "Custom scenario is missing its filler role." };
+      }
+      if (snapshot.winnerRule === "mafia_parity" &&
+          (snapshot.factions.length !== 2 || !snapshot.factions.includes("town") || !snapshot.factions.includes("mafia"))) {
+        return { ok: false, error: "Custom scenario winner rule is incompatible with its factions." };
+      }
+      const roleDefinitions = new Map(snapshot.roleSlots.map(slot => [slot.roleId, slot.role]));
+      if (snapshot.fillerRoleId && snapshot.fillerRole &&
+          !roleDefinitions.has(snapshot.fillerRoleId)) roleDefinitions.set(snapshot.fillerRoleId, snapshot.fillerRole);
+      for (const player of game.players) {
+        const definition = roleDefinitions.get(player.role.id);
+        if (!definition || player.role.team !== definition.team || player.role.name !== definition.name) {
+          return { ok: false, error: "A player role does not match its saved scenario definition." };
+        }
+      }
+      const actualCounts = new Map();
+      for (const player of game.players) actualCounts.set(player.role.id, (actualCounts.get(player.role.id) || 0) + 1);
+      if (expectedCounts.size !== actualCounts.size ||
+          [...expectedCounts].some(([id, count]) => actualCounts.get(id) !== count)) {
+        return { ok: false, error: "Player role distribution does not match the custom scenario snapshot." };
       }
     }
     if (game.kanePendingElimination !== undefined && game.kanePendingElimination !== null) {

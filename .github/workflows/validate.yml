@@ -15,10 +15,10 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js && node --check scenario-engine.js && node --check persistence.js && node --check role-library.js && node --check voice-worker.js
+        run: node --check app.js && node --check scenario-engine.js && node --check persistence.js && node --check role-library.js && node --check scenario-library.js && node --check voice-worker.js
       - name: Run scenario engine tests
         run: node --test tests/*.test.js
       - name: Validate PWA manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
       - name: Check required app files
-        run: test -s index.html && test -s app.js && test -s scenario-engine.js && test -s role-library.js && test -s styles.css && test -s sw.js && test -s voice-worker.js && test -s THIRD_PARTY_NOTICES.md
+        run: test -s index.html && test -s app.js && test -s scenario-engine.js && test -s role-library.js && test -s scenario-library.js && test -s styles.css && test -s sw.js && test -s voice-worker.js && test -s THIRD_PARTY_NOTICES.md

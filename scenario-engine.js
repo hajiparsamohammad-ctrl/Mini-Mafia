@@ -474,7 +474,7 @@
   function validateGameState(state) {
     if (!state || typeof state !== "object" || Array.isArray(state)) return { ok: false, error: "Game state must be an object." };
     if (!Object.prototype.hasOwnProperty.call(PHASE_TRANSITIONS, state.phase)) return { ok: false, error: "Unknown game phase." };
-    if (!["classic", "godfather", "zodiac"].includes(state.scenario)) return { ok: false, error: "Unknown scenario." };
+    if (!["classic", "godfather", "zodiac", "custom"].includes(state.scenario)) return { ok: false, error: "Unknown scenario." };
     if (!Array.isArray(state.players) || state.players.length < 5 || state.players.length > 59) return { ok: false, error: "Player count must be between 5 and 59." };
     if (!Number.isInteger(state.round) || state.round < 1) return { ok: false, error: "Round must be a positive integer." };
     if (!Array.isArray(state.log)) return { ok: false, error: "Game log must be an array." };
@@ -490,6 +490,76 @@
       if (ids.has(player.id) || seats.has(player.seat)) return { ok: false, error: "Player IDs and seats must be unique." };
       ids.add(player.id);
       seats.add(player.seat);
+    }
+    if (state.scenario === "custom") {
+      const snapshot = state.scenarioSnapshot;
+      if (!snapshot || snapshot.schemaVersion !== 1 || typeof snapshot.id !== "string" ||
+          !/^scenario_[a-z0-9_-]{4,80}$/.test(snapshot.id) || typeof snapshot.name !== "string" ||
+          !Number.isInteger(snapshot.minPlayers) || !Number.isInteger(snapshot.maxPlayers) ||
+          state.players.length < snapshot.minPlayers || state.players.length > snapshot.maxPlayers ||
+          !Array.isArray(snapshot.roleSlots) || !snapshot.roleSlots.length ||
+          !Array.isArray(snapshot.factions) || snapshot.factions.length < 2 ||
+          !["manual", "mafia_parity"].includes(snapshot.winnerRule)) {
+        return { ok: false, error: "Custom scenario snapshot is invalid." };
+      }
+      const slotIds = new Set();
+      let fixedCount = 0;
+      const expectedCounts = new Map();
+      for (const slot of snapshot.roleSlots) {
+        if (!slot || typeof slot.roleId !== "string" || slotIds.has(slot.roleId) ||
+            !Number.isInteger(slot.count) || slot.count < 1 ||
+            !slot.role || slot.role.id !== slot.roleId ||
+            typeof slot.role.name !== "string" || !slot.role.name.trim() ||
+            !["town", "mafia", "independent"].includes(slot.role.team)) {
+          return { ok: false, error: "Custom scenario role slots are invalid." };
+        }
+        slotIds.add(slot.roleId);
+        fixedCount += slot.count;
+        expectedCounts.set(slot.roleId, slot.count);
+      }
+      const scenarioFactions = new Set(snapshot.roleSlots.map(slot => slot.role.team));
+      if (scenarioFactions.size !== snapshot.factions.length ||
+          snapshot.factions.some(team => !scenarioFactions.has(team))) {
+        return { ok: false, error: "Custom scenario faction list does not match its role slots." };
+      }
+      if (fixedCount > snapshot.minPlayers || snapshot.minPlayers < 5 ||
+          snapshot.maxPlayers > 59 || snapshot.minPlayers > snapshot.maxPlayers ||
+          !Number.isInteger(snapshot.recommendedPlayers) ||
+          snapshot.recommendedPlayers < snapshot.minPlayers || snapshot.recommendedPlayers > snapshot.maxPlayers) {
+        return { ok: false, error: "Custom scenario player range or fixed role counts are invalid." };
+      }
+      if (snapshot.fillerRoleId) {
+        if (typeof snapshot.fillerRoleId !== "string" || !snapshot.fillerRole ||
+            snapshot.fillerRole.id !== snapshot.fillerRoleId ||
+            !snapshot.factions.includes(snapshot.fillerRole.team) ||
+            snapshot.minPlayers === fixedCount && snapshot.maxPlayers === fixedCount) {
+          return { ok: false, error: "Custom scenario filler role is invalid." };
+        }
+        const fillerCount = Math.max(0, state.players.length - fixedCount);
+        if (fillerCount > 0) expectedCounts.set(snapshot.fillerRoleId,
+          (expectedCounts.get(snapshot.fillerRoleId) || 0) + fillerCount);
+      } else if (snapshot.minPlayers !== fixedCount || snapshot.maxPlayers !== fixedCount) {
+        return { ok: false, error: "Custom scenario is missing its filler role." };
+      }
+      if (snapshot.winnerRule === "mafia_parity" &&
+          (snapshot.factions.length !== 2 || !snapshot.factions.includes("town") || !snapshot.factions.includes("mafia"))) {
+        return { ok: false, error: "Custom scenario winner rule is incompatible with its factions." };
+      }
+      const roleDefinitions = new Map(snapshot.roleSlots.map(slot => [slot.roleId, slot.role]));
+      if (snapshot.fillerRoleId && snapshot.fillerRole &&
+          !roleDefinitions.has(snapshot.fillerRoleId)) roleDefinitions.set(snapshot.fillerRoleId, snapshot.fillerRole);
+      for (const player of state.players) {
+        const definition = roleDefinitions.get(player.role.id);
+        if (!definition || player.role.team !== definition.team || player.role.name !== definition.name) {
+          return { ok: false, error: "A player role does not match its saved scenario definition." };
+        }
+      }
+      const actualCounts = new Map();
+      for (const player of state.players) actualCounts.set(player.role.id, (actualCounts.get(player.role.id) || 0) + 1);
+      if (expectedCounts.size !== actualCounts.size ||
+          [...expectedCounts].some(([id, count]) => actualCounts.get(id) !== count)) {
+        return { ok: false, error: "Player role distribution does not match the custom scenario snapshot." };
+      }
     }
     if (state.kanePendingElimination !== undefined && state.kanePendingElimination !== null) {
       const pending = state.kanePendingElimination;
@@ -546,7 +616,7 @@
       return { ok: false, error: "Every player must complete private role reveal first." };
     }
     if (state.phase === "night" && targetPhase === "discussion" &&
-        (state.scenario === "godfather" || state.scenario === "classic") && state.nightResolved !== true) {
+        (state.scenario === "godfather" || state.scenario === "classic" || state.scenario === "custom") && state.nightResolved !== true) {
       return { ok: false, error: "Night actions must be resolved before day." };
     }
     if (state.phase === "discussion" && targetPhase === "nomination" &&
