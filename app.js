@@ -244,8 +244,8 @@ function renderBoard(){
  $("roundLabel").textContent=(isNight?tr("night"):tr("day"))+" "+game.round;
  $("roundCount").textContent=game.round;
  $("boardTitle").textContent=isLastMove?(lang==="fa"?"کارت حرکت آخر":"Last move"):((isNight?tr("night"):tr("day"))+" "+game.round);
- const hasAutomatedNight=game.scenario==="godfather"||game.scenario==="classic";
- if(isNight&&hasAutomatedNight&&game.nightMode!=="manual"&&!game.nightResolved)ensureNightFlow();
+ const hasAutomatedNight=game.scenario==="godfather"||game.scenario==="classic"||game.scenario==="zodiac";
+ if(isNight&&hasAutomatedNight&&(game.scenario==="zodiac"||game.nightMode!=="manual")&&!game.nightResolved)ensureNightFlow();
  const isCustomNight=game.scenario==="custom";
  let customScheduleChanged=false;
  if(isNight&&isCustomNight&&(game.customNightRound!==game.round||!Array.isArray(game.customNightActions))){
@@ -254,8 +254,8 @@ function renderBoard(){
   customScheduleChanged=true;
  }
  const customNightComplete=isCustomNight&&Array.isArray(game.customNightActions)&&game.customNightActions.every(step=>step.status!=="pending");
- $("nightResult").classList.toggle("hidden",!isNight||hasAutomatedNight||(isCustomNight&&(!customNightComplete||game.nightResolved)));
- $("nightActionsPanel").classList.toggle("hidden",!isNight||(!hasAutomatedNight&&!isCustomNight)||(game.scenario==="godfather"&&game.nightResolved)||(isCustomNight&&game.nightResolved));
+ $("nightResult").classList.toggle("hidden",!isNight||(hasAutomatedNight&&game.scenario!=="zodiac")||(isCustomNight&&(!customNightComplete||game.nightResolved)));
+ $("nightActionsPanel").classList.toggle("hidden",!isNight||(!hasAutomatedNight&&!isCustomNight)||((game.scenario==="godfather"||game.scenario==="zodiac")&&game.nightResolved)||(isCustomNight&&game.nightResolved));
  $("votingPanel").classList.toggle("hidden",game.phase!=="voting");
  $("dayActionsPanel").classList.toggle("hidden",!isDayFlow);
  $("speakerPanel").classList.toggle("hidden",!isDiscussion);
@@ -287,7 +287,7 @@ function renderBoard(){
  target.innerHTML='<option value="">'+tr("noElimination")+'</option>'+game.players.filter(p=>p.alive).map(p=>'<option value="'+game.players.indexOf(p)+'">'+esc(p.name)+'</option>').join("");
  if(isNight&&(hasAutomatedNight||isCustomNight))renderNightActions();
  else if(!isNight)$("nightActionsPanel").innerHTML="";
- if(isNight&&hasAutomatedNight&&game.nightMode!=="manual"&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
+ if(isNight&&hasAutomatedNight&&(game.scenario==="zodiac"||game.nightMode!=="manual")&&!game.nightResolved){restoreNightFlowInputs();renderNightFlowUI();maybeStartNightNarration()}
  if(isNight&&isCustomNight&&game.nightMode!=="manual"&&!game.nightResolved)maybeStartCustomNightNarration();
  if(isNight&&game.scenario==="zodiac")maybeAnnounceZodiacManualNight();
  renderSpeakerPanel();renderDayActions();renderLastMove();renderStatus();renderLog();renderNightReport();
@@ -552,7 +552,7 @@ function persistNightFlowDraft(){
  game.nightFlow.draft={stepId:step.id,data:captureNightStepInputs(step)};save();
 }
 function nightRoleSymbol(step){
- const symbols={classic_mafia:"♠",mafia_team:"♛",nostradamus_intro:"☼",doctor_watson:"✚",classic_doctor:"✚",classic_detective:"⌕",citizen_kane:"◈",constantine:"✧"};
+ const symbols={classic_mafia:"♠",mafia_team:"♛",nostradamus_intro:"☼",doctor_watson:"✚",classic_doctor:"✚",classic_detective:"⌕",citizen_kane:"◈",constantine:"✧",zodiac_mafia_team:"♛",zodiac_independent:"☼",zodiac_doctor:"✚",zodiac_detective:"⌕",zodiac_ocean:"◇"};
  return symbols[step?.id]||"✦";
 }
 function renderNightFlowUI(){
@@ -666,7 +666,7 @@ async function maybeStartNightNarration(){
   nightFlowBusy=false;renderNightFlowUI();
   if(!step&&game?.phase==="night"&&!game.nightResolved){
    game.nightFlow.finalSleepAnnounced=true;save();
-   if(game.nightMode!=="semi")resolveNightActions();
+   if(game.scenario!=="zodiac"&&game.nightMode!=="semi")resolveNightActions();
   }
   return;
  }
