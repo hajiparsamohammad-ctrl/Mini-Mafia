@@ -81,14 +81,12 @@ test("Constantine wakes only when a valid dead target exists", () => {
   assert.equal(scheduler.buildNightPlan(withDead).steps.some(step => step.id === "constantine"), true);
 });
 
-test("Zodiac and custom scenarios are explicitly not auto-resolved", () => {
-  for (const scenario of ["zodiac", "custom"]) {
-    const plan = scheduler.buildNightPlan(game(scenario, [player("p", "citizen", "town")]));
-    assert.equal(plan.ok, true);
-    assert.equal(plan.automated, false);
-    assert.equal(plan.steps.length, 0);
-    assert.match(plan.reason, /دستی|خودکار/);
-  }
+test("Custom scenarios remain moderator-managed rather than engine-resolved", () => {
+  const plan = scheduler.buildNightPlan(game("custom", [player("p", "citizen", "town")]));
+  assert.equal(plan.ok, true);
+  assert.equal(plan.automated, false);
+  assert.equal(plan.steps.length, 0);
+  assert.match(plan.reason, /دستی|خودکار/);
 });
 
 test("A session persists its ordered steps and begins at the first one", () => {
