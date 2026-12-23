@@ -551,6 +551,10 @@ function persistNightFlowDraft(){
  const step=activeNightFlowStep();if(!step||!game.nightFlow||game.nightFlow.status!=="running")return;
  game.nightFlow.draft={stepId:step.id,data:captureNightStepInputs(step)};save();
 }
+function nightRoleSymbol(step){
+ const symbols={classic_mafia:"♠",mafia_team:"♛",nostradamus_intro:"☼",doctor_watson:"✚",classic_doctor:"✚",classic_detective:"⌕",citizen_kane:"◈",constantine:"✧"};
+ return symbols[step?.id]||"✦";
+}
 function renderNightFlowUI(){
  const panel=$("nightActionsPanel");if(!panel||!game?.nightFlow)return;
  let nav=$("nightFlowNav");if(!nav){nav=document.createElement("section");nav.id="nightFlowNav";nav.className="night-flow-nav";nav.setAttribute("aria-live","polite");panel.append(nav)}
@@ -560,9 +564,10 @@ function renderNightFlowUI(){
  if(step){
   setNarration(lang==="fa"?step.wakeFa:step.wakeEn);
   const title=lang==="fa"?step.labelFa:step.labelEn,note=lang==="fa"?step.noteFa:step.noteEn,paused=flow.status==="paused";
-  nav.innerHTML='<div class="night-flow-progress"><div><span>'+(lang==="fa"?"ترتیب شب":"NIGHT SEQUENCE")+'</span><b>'+done+'/'+total+'</b></div><progress max="'+Math.max(1,total)+'" value="'+done+'"></progress></div>'+
-   '<div class="night-flow-current"><p class="eyebrow">'+(lang==="fa"?"نوبت فعلی":"CURRENT ROLE")+'</p><h3>'+esc(title)+'</h3><p>'+esc(lang==="fa"?step.wakeFa:step.wakeEn)+'</p>'+(note?'<small>'+esc(note)+'</small>':"")+
-   (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+'</div>'+
+  const revealed=flow.maskState==="revealed"&&!paused,symbol=nightRoleSymbol(step);
+  nav.innerHTML='<div class="night-flow-progress"><div><span>'+(lang==="fa"?"مراسم شب":"NIGHT SEQUENCE")+'</span><b>'+done+'/'+total+'</b></div><progress max="'+Math.max(1,total)+'" value="'+done+'"></progress></div>'+
+   '<div class="night-mask-stage '+(revealed?"is-revealed":"is-covered")+'" aria-live="polite"><div class="night-mask-art"><div class="night-mask-halo"></div><div class="night-mask-portrait"><span class="night-role-glyph">'+symbol+'</span><span class="night-mask-eyes">◉　◉</span></div><div class="night-mask-cover"><span>✦</span><small>'+(lang==="fa"?"نقش محرمانه":"SECRET ROLE")+'</small></div></div><div class="night-mask-copy"><p class="eyebrow">'+(lang==="fa"?"فراخوان نقش":"ROLE CALL")+'</p><h3>'+esc(title)+'</h3><p>'+esc(lang==="fa"?step.wakeFa:step.wakeEn)+'</p>'+(note?'<small>'+esc(note)+'</small>':"")+'<strong class="night-mask-state">'+(paused?(lang==="fa"?"جریان متوقف است":"FLOW PAUSED"):revealed?(lang==="fa"?"نقش بیدار است":"ROLE AWAKE"):(lang==="fa"?"در انتظار بیداری":"AWAITING WAKE-UP"))+'</strong></div></div>'+
+   (paused?'<p class="night-flow-paused">'+(lang==="fa"?"جریان شب متوقف شده است.":"Night flow is paused.")+'</p>':"")+
     '<div class="night-role-timer"><div class="night-role-timer-readout"><span>'+(lang==="fa"?"زمان این نقش":"ROLE TIMER")+'</span><strong id="nightRoleTimerValue">--:--</strong></div><div class="night-role-timer-controls"><select id="nightRoleTimerDuration" aria-label="'+(lang==="fa"?"مدت تایمر نقش":"Role timer duration")+'"><option value="30">۳۰ ثانیه</option><option value="45">۴۵ ثانیه</option><option value="60" selected>۶۰ ثانیه</option><option value="90">۹۰ ثانیه</option><option value="120">۱۲۰ ثانیه</option></select><button type="button" class="btn quiet" data-role-timer-start="1">'+(lang==="fa"?"شروع تایمر":"Start timer")+'</button><button type="button" class="btn quiet" data-role-timer-pause="1">'+(lang==="fa"?"توقف تایمر":"Pause timer")+'</button><button type="button" class="btn quiet" data-role-timer-resume="1">'+(lang==="fa"?"ادامه تایمر":"Resume timer")+'</button></div></div>'+
    '<div class="night-flow-actions">'+(paused?'<button type="button" class="btn primary" data-night-resume="1">'+(lang==="fa"?"ادامه جریان شب":"Resume night flow")+'</button>':
     '<button type="button" class="btn quiet" data-night-pause="1">'+(lang==="fa"?"توقف جریان شب":"Pause night flow")+'</button><button type="button" class="btn quiet" data-night-skip="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"بدون اقدام / رد نقش":"Skip role")+'</button><button type="button" class="btn primary" data-night-next="1" '+(nightFlowBusy?"disabled":"")+'>'+(lang==="fa"?"ثبت و نقش بعدی ←":"Confirm & next →")+'</button>')+'</div>';
@@ -651,7 +656,7 @@ async function maybeStartNightNarration(){
   game.nightFlow.pendingSleepText=null;save();
  }
  if(!flow.openingAnnounced){
-  flow.openingAnnounced=true;flow.announcedStepId=null;save();nightFlowBusy=true;renderNightFlowUI();
+  flow.openingAnnounced=true;flow.announcedStepId=null;flow.maskState="covered";save();nightFlowBusy=true;renderNightFlowUI();
   await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.");
   if(stopNightFlowIfPaused())return;
   if(step){
