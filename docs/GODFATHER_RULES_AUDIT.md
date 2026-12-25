@@ -39,7 +39,7 @@ This is an interpretation of the Gorgine scenario page's FAQ and should be check
 | Godfather night choice | Team elimination, Sixth Sense, or Saul recruitment are mutually exclusive | Choice modes exist; additional role interactions require more audit | Existing night tests | PARTIALLY COMPLETE |
 | Matador | Blocks one target; no consecutive repeat | Implemented in night resolver | Existing night tests | PARTIALLY COMPLETE |
 | Doctor Watson | Protect one target; self-save limit | Protection and self-save counter exist | Existing night tests | PARTIALLY COMPLETE |
-| Leon | Dedicated role action | Audited base still marks Leon moderator-managed; prior local patch was not present remotely | No remote patch/test evidence | NOT IMPLEMENTED on audited base |
+| Leon | Two lifetime actions; selecting a non-Mafia player removes Leon; Godfather vest absorbs first Leon hit; Doctor protection cancels target hit; Matador block prevents action | Engine action, lifetime-use counter, Godfather vest state, UI target input, scheduler wake call, and event log are implemented | Engine and scheduler tests added; CI pending | IMPLEMENTED IN ENGINE; browser playthrough pending |
 | Citizen Kane | Positive Mafia report schedules next-day exit if Kane survives | Implemented | Existing Kane tests | PARTIALLY COMPLETE |
 | Constantine | Revive eligible eliminated player once | Implemented with slashed/revealed exclusions | Existing tests | PARTIALLY COMPLETE |
 | Last Move — Identity Disclosure | Reveal exiting player's role | Implemented | Existing tests | PARTIALLY COMPLETE |
@@ -51,6 +51,10 @@ This is an interpretation of the Gorgine scenario page's FAQ and should be check
 | Day/voting | Complete discussion, nomination, defense, voting and exit | Phase transitions and vote tally exist; full browser playthrough not evidenced | Unit/integration tests | PARTIALLY COMPLETE |
 | Persistence/Undo | Restore complete game and history | Atomic save and undo snapshots exist; browser lifecycle QA pending | Persistence tests | PARTIALLY COMPLETE |
 | Web/Pass-and-Play | Functional end-to-end flows | Single-device pass-and-play exists; secure multi-device play is not implemented | No browser E2E evidence | PARTIALLY COMPLETE |
+
+## Professional Leon implementation decision
+
+The selected implementation follows the Gorgine Godfather role description: two uses across the game; selecting a non-Mafia player removes Leon; the Godfather vest absorbs the first Leon hit; a Doctor-protected target remains in play; and a Matador block prevents the action. This is a selected published variant, not a claim that every table uses identical rules.
 
 ## Validation boundary
 

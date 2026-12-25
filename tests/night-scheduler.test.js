@@ -280,3 +280,22 @@ test("Zodiac guided night plan calls living active roles in scenario order", () 
   ]);
   assert.deepEqual(plan.steps[0].roleIds, ["mafia"]);
 });
+
+
+test("Godfather night plan includes living Professional Leon after Doctor Watson", () => {
+  const state = {
+    scenario: "godfather", round: 2,
+    players: [
+      { id: "g", alive: true, role: { id: "godfather", uses: {} }, abilityUses: {} },
+      { id: "d", alive: true, role: { id: "doctor_watson", uses: {} }, abilityUses: {} },
+      { id: "l", alive: true, role: { id: "leon", uses: { leon_shot: 2 } }, abilityUses: {} },
+      { id: "k", alive: true, role: { id: "citizen_kane", uses: {} }, abilityUses: {} }
+    ]
+  };
+  const plan = scheduler.buildNightPlan(state);
+  assert.equal(plan.ok, true);
+  const ids = plan.steps.map(step => step.id);
+  assert.ok(ids.indexOf("leon") > ids.indexOf("doctor_watson"));
+  assert.ok(ids.indexOf("leon") < ids.indexOf("citizen_kane"));
+  assert.deepEqual(plan.steps.find(step => step.id === "leon").roleIds, ["l"]);
+});

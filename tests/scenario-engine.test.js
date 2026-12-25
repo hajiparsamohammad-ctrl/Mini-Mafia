@@ -757,3 +757,53 @@ test("Zodiac night cannot transition to day until the guided night result is rec
   assert.equal(resolved.ok, true);
   assert.equal(resolved.state.phase, "discussion");
 });
+
+
+test("Godfather Leon uses two lifetime actions and is eliminated after selecting a non-Mafia player", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town", uses: { leon_shot: 2 } }, abilityUses: {} },
+    { id: "m", name: "Mafia", seat: 2, alive: true, role: { id: "saul", team: "mafia" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 3, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 4, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 5, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} }
+  ];
+  const first = engine.resolveGodfatherNight(players, { leonTargetId: "m" }, { round: 1 });
+  assert.equal(first.players.find(p => p.id === "m").alive, false);
+  assert.equal(first.players.find(p => p.id === "l").abilityUses.leon_shot, 1);
+  const second = engine.resolveGodfatherNight(first.players, { leonTargetId: "t" }, { round: 2 });
+  assert.equal(second.players.find(p => p.id === "l").alive, false);
+  assert.equal(second.players.find(p => p.id === "t").alive, true);
+  assert.equal(second.players.find(p => p.id === "l").abilityUses.leon_shot, 2);
+});
+
+test("Godfather vest absorbs the first Leon hit and Doctor protection cancels a hit", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 2, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },
+    { id: "m", name: "Mafia", seat: 3, alive: true, role: { id: "saul", team: "mafia" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 4, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 5, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} }
+  ];
+  const first = engine.resolveGodfatherNight(players, { leonTargetId: "g" }, { round: 1 });
+  assert.equal(first.players.find(p => p.id === "g").alive, true);
+  assert.equal(first.players.find(p => p.id === "g").godfatherArmorUsed, true);
+  const second = engine.resolveGodfatherNight(first.players, { leonTargetId: "g" }, { round: 2 });
+  assert.equal(second.players.find(p => p.id === "g").alive, false);
+  const protectedHit = engine.resolveGodfatherNight(players, { leonTargetId: "m", doctorTargetId: "m" }, { round: 1 });
+  assert.equal(protectedHit.players.find(p => p.id === "m").alive, true);
+  assert.equal(protectedHit.events.some(e => e.type === "saved" && e.targetId === "m"), true);
+});
+
+test("Matador blocking prevents Leon action without consuming a use", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town" }, abilityUses: {} },
+    { id: "m", name: "Matador", seat: 2, alive: true, role: { id: "matador", team: "mafia" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 3, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 4, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 5, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} }
+  ];
+  const result = engine.resolveGodfatherNight(players, { matadorTargetId: "l", leonTargetId: "g" }, { round: 1 });
+  assert.equal(result.players.find(p => p.id === "l").alive, true);
+  assert.equal(result.players.find(p => p.id === "l").abilityUses.leon_shot || 0, 0);
+  assert.equal(result.players.find(p => p.id === "g").alive, true);
+});

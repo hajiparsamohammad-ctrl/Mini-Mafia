@@ -585,7 +585,7 @@ function nightStepFieldIds(id){
   classic_mafia:["classicMafiaTarget"],classic_doctor:["classicDoctorTarget"],classic_detective:["classicDetectiveTarget"],
   nostradamus_intro:["nostradamusScan1","nostradamusScan2","nostradamusScan3"],
   mafia_team:["matadorTargetId","mafiaMode","mafiaTargetId","guessedRoleId"],
-  doctor_watson:["doctorTargetId"],citizen_kane:["kaneTargetId"],constantine:["constantineTargetId"]
+  doctor_watson:["doctorTargetId"],leon:["leonTargetId"],citizen_kane:["kaneTargetId"],constantine:["constantineTargetId"]
  })[id]||[];
 }
 function captureNightStepInputs(step){
@@ -845,6 +845,7 @@ function renderNightActions(){
  const saul=game.players.find(p=>p.alive&&p.role.id==='saul');
  const matador=game.players.find(p=>p.alive&&p.role.id==='matador');
  const doctor=game.players.find(p=>p.alive&&p.role.id==='doctor_watson');
+ const leon=game.players.find(p=>p.alive&&p.role.id==='leon');
  const kane=game.players.find(p=>p.alive&&p.role.id==='citizen_kane');
  const constantine=game.players.find(p=>p.alive&&p.role.id==='constantine');
  const nostradamus=game.players.find(p=>p.alive&&p.role.id==='nostradamus');
@@ -859,6 +860,7 @@ function renderNightActions(){
   html+='<div class="action-card" data-night-step="mafia_team"><h4>اقدام تیم مافیا</h4><label class="field"><span>نوع اقدام تیمی</span><select id="mafiaMode">'+modes.join('')+'</select></label>'+nightSelect('mafiaTargetId','هدف اقدام',alive.filter(p=>p.role.team!=="mafia"),false)+'<label id="guessRoleField" class="field hidden"><span>نقش حدس‌زده‌شده</span><select id="guessedRoleId"><option value="">انتخاب نقش</option>'+game.players.filter(p=>p.role.team!=="mafia").map(p=>'<option value="'+esc(p.role.id)+'">'+esc(p.role.name)+'</option>').filter((v,i,arr)=>arr.indexOf(v)===i).join('')+'</select></label></div>';
  }
  if(doctor)html+='<div class="action-card" data-night-step="doctor_watson"><h4>دکتر واتسون</h4>'+nightSelect('doctorTargetId','بازیکن تحت حفاظت',alive,false,used(doctor,'self_protect')?doctor.id:null)+'</div>';
+ if(leon&&!used(leon,'leon_shot'))html+='<div class="action-card" data-night-step="leon"><h4>لئون حرفه‌ای</h4>'+nightSelect('leonTargetId','هدف اقدام لئون (اختیاری)',alive,false,leon.id)+'<p class="fineprint">دو استفاده در کل بازی؛ انتخاب هدف غیرمافیا پیامد درون‌بازی دارد. مسدودسازی ماتادور، استفاده را مصرف نمی‌کند.</p></div>';
  if(kane&&!used(kane,'investigate_mafia'))html+='<div class="action-card" data-night-step="citizen_kane"><h4>همشهری کین</h4>'+nightSelect('kaneTargetId','بازیکن مورد بررسی',alive,false,kane.id)+'</div>';
  if(constantine&&!used(constantine,'revive'))html+='<div class="action-card" data-night-step="constantine"><h4>کنستانتین</h4>'+nightSelect('constantineTargetId','بازیکن قابل بازگردانی',dead,true)+'</div>';
  html+='</div><div class="action-footer"><p class="fineprint">اقدامات ثبت‌شده پس از تأیید پردازش می‌شوند؛ نتیجه و گزارش‌ها در گزارش رویدادها ذخیره می‌شوند.</p><button id="resolveNightBtn" class="btn primary">'+(lang==='fa'?'پردازش اقدامات شب':'Resolve night actions')+'</button></div>';
@@ -972,6 +974,7 @@ async function resolveNightActions(){
  const actions={
   matadorTargetId:value('matadorTargetId'),
   doctorTargetId:value('doctorTargetId'),
+  leonTargetId:value('leonTargetId'),
   kaneTargetId:value('kaneTargetId'),
   constantineTargetId:value('constantineTargetId'),
   nostradamusScanIds:scan.length?scan:null,
@@ -995,6 +998,9 @@ async function resolveNightActions(){
   if(ev.type==='eliminated')log(namesById(ev.targetId)+' '+(lang==='fa'?'در شب حذف شد':'was eliminated at night'));
   else if(ev.type==='saved')log(namesById(ev.targetId)+' '+(lang==='fa'?'از حذف نجات یافت':'was saved'));
   else if(ev.type==='blocked')log(namesById(ev.targetId)+' '+(lang==='fa'?'مسدود شد':'was blocked'));
+  else if(ev.type==='leon_hit')log(namesById(ev.targetId)+' '+(lang==='fa'?'با اقدام لئون از بازی خارج شد':'was eliminated by Leon'));
+  else if(ev.type==='leon_misfire')log(namesById(ev.playerId)+' '+(lang==='fa'?'به‌دلیل انتخاب هدف غیرمافیا از بازی خارج شد':'was eliminated after selecting a non-Mafia target'));
+  else if(ev.type==='armor_saved')log(namesById(ev.targetId)+' '+(lang==='fa'?'با محافظت ویژه از حذف نجات یافت':'was saved by a role vest'));
   else if(ev.type==='recruited')log(namesById(ev.targetId)+' '+(lang==='fa'?'به مافیا پیوست':'joined the Mafia'));
   else if(ev.type==='revived')log(namesById(ev.targetId)+' '+(lang==='fa'?'به بازی بازگشت':'returned to the game'));
   else if(ev.type==='special_guess_missed')log(lang==='fa'?'حدس حس ششم درست نبود.':'Sixth Sense guess was incorrect.');
