@@ -106,3 +106,9 @@ The CI suite validates custom-role and custom-scenario data models, the custom-n
 ## Godfather three-player handshake
 
 The exact final trio of one Town player, one Mafia player, and Nostradamus now has a dedicated engine-level handshake resolver. The moderator records the observed pair; the engine validates the pair, selects Town or Mafia as winner, and records whether Nostradamus is also a winner. The result is persisted and validated on restore. This is based on the Gorgine Godfather/Nostradamus FAQ and is not asserted as a universal rule across all variants. The full scenario remains in progress; see `docs/GODFATHER_RULES_AUDIT.md`.
+
+## Automatic night narrator and daybreak announcements
+
+During guided nights, the narrator automatically announces the night opening and each role's scenario-specific wake/sleep line. At daybreak, it announces the public summary: eliminations, players silenced for the day, revivals, and recognized public bomb/explosion events. The winner announcement names the winning faction and includes Nostradamus as a co-winner when applicable.
+
+Browser speech is the immediate default so narration does not wait for a roughly 46 MB voice-model download. The optional offline Persian voice can be prepared from the narrator controls. Actual speech depends on the device/browser having a usable voice and allowing audio after user interaction. Bomb announcements are event-driven; no bomb mechanic is claimed unless the active scenario engine emits a bomb event.

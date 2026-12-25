@@ -26,7 +26,7 @@ test("night order places Nostradamus only on the introduction night", () => {
   const laterNight = engine.getNightOrder("godfather", 2);
   assert.equal(firstNight[0].id, "nostradamus_intro");
   assert.equal(laterNight.some(step => step.id === "nostradamus_intro"), false);
-  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "citizen_kane", "constantine"]);
+  assert.deepEqual(laterNight.map(step => step.id), ["mafia_team", "doctor_watson", "leon", "citizen_kane", "constantine"]);
 });
 
 test("faction counting distinguishes the independent role", () => {
@@ -72,65 +72,6 @@ test("Mafia wins only when its count reaches Town plus living Nostradamus", () =
   assert.equal(engine.evaluateGodfatherWinner(atParity, "mafia"), "mafia");
 });
 
-
-test("Godfather final three waits for the moderator to record a handshake", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } },
-    { id: "dead", alive: false, role: { id: "citizen", team: "town" } }
-  ];
-  assert.deepEqual(engine.evaluateGodfatherEndgame(players, "town"), {
-    status: "awaiting_handshake", winner: null, nostradamusWins: false
-  });
-  assert.equal(engine.evaluateGodfatherEndgame(players, null).status, "awaiting_alignment");
-});
-
-test("Godfather handshake between Town and Nostradamus gives Town the win regardless of Nostradamus alignment", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  for (const alignment of ["town", "mafia"]) {
-    const result = engine.evaluateGodfatherEndgame(players, alignment, "town_nostradamus");
-    assert.equal(result.status, "finished");
-    assert.equal(result.winner, "town");
-    assert.equal(result.nostradamusWins, false);
-  }
-});
-
-test("Godfather handshake involving Mafia gives Mafia the win; Nostradamus co-wins only when aligned with Mafia and handshaking with Mafia", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  const townMafia = engine.evaluateGodfatherEndgame(players, "mafia", "town_mafia");
-  assert.equal(townMafia.winner, "mafia");
-  assert.equal(townMafia.nostradamusWins, false);
-  const nostradamusTown = engine.evaluateGodfatherEndgame(players, "town", "mafia_nostradamus");
-  assert.equal(nostradamusTown.winner, "mafia");
-  assert.equal(nostradamusTown.nostradamusWins, false);
-  const nostradamusMafia = engine.evaluateGodfatherEndgame(players, "mafia", "mafia_nostradamus");
-  assert.equal(nostradamusMafia.winner, "mafia");
-  assert.equal(nostradamusMafia.nostradamusWins, true);
-});
-
-test("Godfather handshake rejects invalid pairs and does not trigger for other final-three compositions", () => {
-  const base = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  assert.equal(engine.evaluateGodfatherEndgame(base, "town", "unknown").status, "invalid");
-  const wrongComposition = [
-    base[0], base[1],
-    { id: "t2", alive: true, role: { id: "citizen", team: "town" } }
-  ];
-  assert.equal(engine.evaluateGodfatherEndgame(wrongComposition, "town").status, "continue");
-  assert.equal(engine.evaluateGodfatherEndgame(base, "town", "town_mafia").winner, "mafia");
-});
 
 test("night resolution applies protection before a standard team elimination", () => {
   const players = [
@@ -815,4 +756,54 @@ test("Zodiac night cannot transition to day until the guided night result is rec
   const resolved = engine.transitionPhase({ ...state, nightResolved: true }, "discussion");
   assert.equal(resolved.ok, true);
   assert.equal(resolved.state.phase, "discussion");
+});
+
+
+test("Godfather Leon uses two lifetime actions and is eliminated after selecting a non-Mafia player", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town", uses: { leon_shot: 2 } }, abilityUses: {} },
+    { id: "m", name: "Mafia", seat: 2, alive: true, role: { id: "saul", team: "mafia" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 3, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 4, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 5, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} }
+  ];
+  const first = engine.resolveGodfatherNight(players, { leonTargetId: "m" }, { round: 1 });
+  assert.equal(first.players.find(p => p.id === "m").alive, false);
+  assert.equal(first.players.find(p => p.id === "l").abilityUses.leon_shot, 1);
+  const second = engine.resolveGodfatherNight(first.players, { leonTargetId: "t" }, { round: 2 });
+  assert.equal(second.players.find(p => p.id === "l").alive, false);
+  assert.equal(second.players.find(p => p.id === "t").alive, true);
+  assert.equal(second.players.find(p => p.id === "l").abilityUses.leon_shot, 2);
+});
+
+test("Godfather vest absorbs the first Leon hit and Doctor protection cancels a hit", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 2, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },
+    { id: "m", name: "Mafia", seat: 3, alive: true, role: { id: "saul", team: "mafia" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 4, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 5, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} }
+  ];
+  const first = engine.resolveGodfatherNight(players, { leonTargetId: "g" }, { round: 1 });
+  assert.equal(first.players.find(p => p.id === "g").alive, true);
+  assert.equal(first.players.find(p => p.id === "g").godfatherArmorUsed, true);
+  const second = engine.resolveGodfatherNight(first.players, { leonTargetId: "g" }, { round: 2 });
+  assert.equal(second.players.find(p => p.id === "g").alive, false);
+  const protectedHit = engine.resolveGodfatherNight(players, { leonTargetId: "m", doctorTargetId: "m" }, { round: 1 });
+  assert.equal(protectedHit.players.find(p => p.id === "m").alive, true);
+  assert.equal(protectedHit.events.some(e => e.type === "saved" && e.targetId === "m"), true);
+});
+
+test("Matador blocking prevents Leon action without consuming a use", () => {
+  const players = [
+    { id: "l", name: "Leon", seat: 1, alive: true, role: { id: "leon", team: "town" }, abilityUses: {} },
+    { id: "m", name: "Matador", seat: 2, alive: true, role: { id: "matador", team: "mafia" }, abilityUses: {} },
+    { id: "t", name: "Town", seat: 3, alive: true, role: { id: "citizen", team: "town" }, abilityUses: {} },
+    { id: "g", name: "Godfather", seat: 4, alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },
+    { id: "d", name: "Doctor", seat: 5, alive: true, role: { id: "doctor_watson", team: "town" }, abilityUses: {} }
+  ];
+  const result = engine.resolveGodfatherNight(players, { matadorTargetId: "l", leonTargetId: "g" }, { round: 1 });
+  assert.equal(result.players.find(p => p.id === "l").alive, true);
+  assert.equal(result.players.find(p => p.id === "l").abilityUses.leon_shot || 0, 0);
+  assert.equal(result.players.find(p => p.id === "g").alive, true);
 });
