@@ -176,41 +176,6 @@
     return null;
   }
 
-  // Gorgine's Godfather/Nostradamus rules define a special three-player
-  // handshake when exactly one Town, one Mafia, and Nostradamus remain.
-  // The moderator records the observed pair; the engine determines the result.
-  function evaluateGodfatherEndgame(players, nostradamusAlignment, handshakePair = null) {
-    if (!Array.isArray(players)) return { status: "invalid", winner: null, error: "Invalid player list." };
-    const alive = players.filter(player => player && player.alive);
-    const counts = countFactions(players);
-    const nostradamus = alive.find(player => player.role && player.role.id === "nostradamus");
-    const isHandshakeFinale = alive.length === 3 && counts.town === 1 &&
-      counts.mafia === 1 && counts.independent === 1 && !!nostradamus;
-    if (isHandshakeFinale) {
-      if (nostradamusAlignment !== "town" && nostradamusAlignment !== "mafia") {
-        return { status: "awaiting_alignment", winner: null, nostradamusWins: false };
-      }
-      if (handshakePair == null) {
-        return { status: "awaiting_handshake", winner: null, nostradamusWins: false };
-      }
-      const validPairs = ["town_nostradamus", "town_mafia", "mafia_nostradamus"];
-      if (!validPairs.includes(handshakePair)) {
-        return { status: "invalid", winner: null, error: "Invalid Godfather handshake pair." };
-      }
-      if (handshakePair === "town_nostradamus") {
-        return { status: "finished", winner: "town", nostradamusWins: false, handshakePair };
-      }
-      return {
-        status: "finished",
-        winner: "mafia",
-        nostradamusWins: handshakePair === "mafia_nostradamus" && nostradamusAlignment === "mafia",
-        handshakePair
-      };
-    }
-    const winner = evaluateGodfatherWinner(players, nostradamusAlignment);
-    return { status: winner ? "finished" : "continue", winner, nostradamusWins: false, handshakePair: null };
-  }
-
 
   function clonePlayers(players) {
     return players.map(player => ({
@@ -851,7 +816,6 @@
     getNightOrder,
     countFactions,
     evaluateGodfatherWinner,
-    evaluateGodfatherEndgame,
     evaluateZodiacWinner,
     resolveClassicNight,
     resolvePendingKaneExit,

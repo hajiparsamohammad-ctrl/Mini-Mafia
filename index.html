@@ -67,7 +67,7 @@
   <label class="field"><span data-i18n="voiceSpeedLabel">سرعت گفتار</span><select id="narratorSpeed"><option value="0.85">آرام</option><option value="0.94" selected>طبیعی</option><option value="1.05">سریع‌تر</option><option value="1.15">تند</option></select></label>
   <label class="field"><span data-i18n="voiceVolumeLabel">بلندی صدا</span><input id="narratorVolume" type="range" min="0" max="1" step="0.05" value="0.9"></label>
  </div>
- <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet" data-i18n="voicePrepare">آماده‌سازی صدا · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voicePauseBtn" class="btn quiet" data-i18n="voicePause">مکث</button><button id="voiceResumeBtn" class="btn quiet" data-i18n="voiceResume">ادامه صدا</button><button id="voiceStopBtn" class="btn quiet" data-i18n="voiceStop">توقف صدا</button></div>
+ <div class="narrator-buttons"><button id="voicePrepareBtn" class="btn quiet" data-i18n="voicePrepare">آماده‌سازی صدای آفلاین · ۴۶ مگابایت</button><button id="speakBtn" class="btn quiet" data-i18n="speak">خواندن اعلان</button><button id="voicePauseBtn" class="btn quiet" data-i18n="voicePause">مکث</button><button id="voiceResumeBtn" class="btn quiet" data-i18n="voiceResume">ادامه صدا</button><button id="voiceStopBtn" class="btn quiet" data-i18n="voiceStop">توقف صدا</button></div>
  <p id="voiceStatus" class="voice-status" role="status" data-i18n="voiceInitial">برای فعال‌کردن گویندهٔ فارسی، یک‌بار مدل صدا را دریافت کن.</p>
  <small class="voice-credit">موتور گفتار: <a href="https://github.com/mallahYari/tiny-ava" target="_blank" rel="noopener">tiny-ava</a> · مدل فارسی آفلاین</small>
  <progress id="voiceProgress" class="voice-progress" max="1" value="0" hidden></progress>
@@ -139,6 +139,7 @@
 <script src="./scenario-engine.js"></script>
 <script src="./night-scheduler.js"></script>
 <script src="./persistence.js"></script>
+<script src="./announcer-engine.js"></script>
 <script src="./role-library.js"></script>
 <script src="./scenario-library.js"></script>
 <script src="./app.js"></script>

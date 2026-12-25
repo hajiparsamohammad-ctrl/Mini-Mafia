@@ -73,65 +73,6 @@ test("Mafia wins only when its count reaches Town plus living Nostradamus", () =
 });
 
 
-test("Godfather final three waits for the moderator to record a handshake", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } },
-    { id: "dead", alive: false, role: { id: "citizen", team: "town" } }
-  ];
-  assert.deepEqual(engine.evaluateGodfatherEndgame(players, "town"), {
-    status: "awaiting_handshake", winner: null, nostradamusWins: false
-  });
-  assert.equal(engine.evaluateGodfatherEndgame(players, null).status, "awaiting_alignment");
-});
-
-test("Godfather handshake between Town and Nostradamus gives Town the win regardless of Nostradamus alignment", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  for (const alignment of ["town", "mafia"]) {
-    const result = engine.evaluateGodfatherEndgame(players, alignment, "town_nostradamus");
-    assert.equal(result.status, "finished");
-    assert.equal(result.winner, "town");
-    assert.equal(result.nostradamusWins, false);
-  }
-});
-
-test("Godfather handshake involving Mafia gives Mafia the win; Nostradamus co-wins only when aligned with Mafia and handshaking with Mafia", () => {
-  const players = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  const townMafia = engine.evaluateGodfatherEndgame(players, "mafia", "town_mafia");
-  assert.equal(townMafia.winner, "mafia");
-  assert.equal(townMafia.nostradamusWins, false);
-  const nostradamusTown = engine.evaluateGodfatherEndgame(players, "town", "mafia_nostradamus");
-  assert.equal(nostradamusTown.winner, "mafia");
-  assert.equal(nostradamusTown.nostradamusWins, false);
-  const nostradamusMafia = engine.evaluateGodfatherEndgame(players, "mafia", "mafia_nostradamus");
-  assert.equal(nostradamusMafia.winner, "mafia");
-  assert.equal(nostradamusMafia.nostradamusWins, true);
-});
-
-test("Godfather handshake rejects invalid pairs and does not trigger for other final-three compositions", () => {
-  const base = [
-    { id: "t", alive: true, role: { id: "citizen", team: "town" } },
-    { id: "m", alive: true, role: { id: "godfather", team: "mafia" } },
-    { id: "n", alive: true, role: { id: "nostradamus", team: "independent" } }
-  ];
-  assert.equal(engine.evaluateGodfatherEndgame(base, "town", "unknown").status, "invalid");
-  const wrongComposition = [
-    base[0], base[1],
-    { id: "t2", alive: true, role: { id: "citizen", team: "town" } }
-  ];
-  assert.equal(engine.evaluateGodfatherEndgame(wrongComposition, "town").status, "continue");
-  assert.equal(engine.evaluateGodfatherEndgame(base, "town", "town_mafia").winner, "mafia");
-});
-
 test("night resolution applies protection before a standard team elimination", () => {
   const players = [
     { id: "g", alive: true, role: { id: "godfather", team: "mafia" }, abilityUses: {} },

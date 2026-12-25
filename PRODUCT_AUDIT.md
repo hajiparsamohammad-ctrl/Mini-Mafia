@@ -177,3 +177,13 @@ These changes are on `rebuild/mafia-plus-base`; `main` was not modified.
 - Added unit tests for the three possible handshake pairs, missing alignment, invalid pair, non-matching final-three compositions, and persistence round-trip.
 - Rule source: Gorgine's Godfather/Nostradamus scenario FAQ. Farid's page describes Nostradamus parity differently and WhiteShow does not specify this handshake in its summary; see `docs/GODFATHER_RULES_AUDIT.md`.
 - **Not yet verified:** browser UI, mobile layout, full-game flow, and CI after this change. The full scenario remains PARTIALLY COMPLETE.
+
+## Narrator and public event reporting
+
+- Added `announcer-engine.js` as a scenario-agnostic formatter for public daybreak events and terminal winner announcements.
+- Guided night role calls continue to use each scenario's own wake/sleep text. Browser speech now starts immediately when narration is requested; the offline voice model is optional rather than a prerequisite.
+- The daybreak summary identifies night eliminations, players whose silence status applies to the current day, revivals, and bomb/explosion events only when the engine actually emits a public bomb event.
+- Private investigation results and protected-player identities are not included in the public announcement.
+- Winner narration identifies Town, Mafia, Zodiac, or Independent and calls out Nostradamus as a co-winner when the stored endgame outcome confirms it.
+- Automated tests cover report generation and winner/daybreak text. This is not browser QA and does not prove that every device exposes a Persian system voice.
+- The current audited scenario engines do not define a bomb role/action. The reporting layer is ready for public bomb events, but no bomb behavior is invented.

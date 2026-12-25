@@ -57,3 +57,11 @@ This is an interpretation of the Gorgine scenario page's FAQ and should be check
 The GitHub workflow runs JavaScript syntax checks, Node tests, manifest parsing, and required-file checks. It does not run browser end-to-end tests or real-device/mobile QA.
 
 Do not mark the Godfather scenario complete based on CI alone. Remaining work includes the full role/card audit, complete night/day integration, end-to-end game simulations, browser/mobile QA, and review of all disputed rule interactions.
+
+## Automated narrator and daybreak report update
+
+The guided night flow calls each scheduled role using the scenario's own wake/sleep text. Browser speech is now used immediately for automatic narration, without forcing a 46 MB offline voice download. The enhanced offline Persian voice remains an explicit preparation option. Browser speech still depends on device voice availability and browser audio permission.
+
+At daybreak, the public report summarizes eliminations, players silenced for the current day, revivals, and recognized public bomb/explosion events. It deliberately does not reveal private investigation results or identify protected targets. Bomb reporting is event-driven: the current Godfather engine emits no bomb event, so the narrator will not invent a bomb or claim one occurred.
+
+Winner narration explicitly names the winning faction and adds Nostradamus as a co-winner when the stored Godfather endgame outcome says so. Browser/mobile QA is still required; these changes do not certify every scenario as complete.
