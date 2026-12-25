@@ -100,7 +100,9 @@ function secureRandomIndex(max){
  }
  return Math.floor(Math.random()*max);
 }
+function unlockNarratorAudio(){try{if("speechSynthesis"in window)speechSynthesis.getVoices();if(!narratorAudioContext)narratorAudioContext=new (window.AudioContext||window.webkitAudioContext)();if(narratorAudioContext.state==="suspended")narratorAudioContext.resume().catch(()=>{})}catch{}}
 function startGame(){
+ unlockNarratorAudio();
  const n=names.length,team=Number($("teamCount").value),selectedScenario=$("scenario").value;
  const custom=selectedScenario.startsWith("custom:"),customConfig=custom?window.MiniMafiaScenarioLibrary?.get(selectedScenario.slice(7)):null;
  const scenario=custom?"custom":selectedScenario;
@@ -119,16 +121,16 @@ function startGame(){
  undoStack=[];log(tr("started"));log(tr("roleAssigned"));save();$("setupView").classList.add("hidden");$("gameView").classList.remove("hidden");$("gameTitle").textContent=$("scenario").selectedOptions[0].text;showReveal();renderGame();
 }
 function showReveal(){$("revealPanel").classList.remove("hidden");$("boardPanel").classList.add("hidden");$("resultPanel").classList.add("hidden");const p=game.players[game.revealIndex];$("revealPlayer").textContent=p.name+" · "+tr("seat")+" "+p.seat;$("roleInfo").classList.add("hidden");$("revealBtn").classList.remove("hidden");$("nextRevealBtn").classList.add("hidden")}
-function revealRole(){const p=game.players[game.revealIndex];$("roleName").textContent=p.role.name;$("roleTeam").textContent=(p.role.team==="secret"||p.role.team==="mafia")?tr("secretTeam"):p.role.team==="independent"?(lang==="fa"?"مستقل":"Independent"):tr("citizen");$("roleDesc").textContent=p.role.desc||p.role.description||"";$("roleInfo").classList.remove("hidden");$("revealBtn").classList.add("hidden");$("nextRevealBtn").classList.remove("hidden")}
+function revealRole(){unlockNarratorAudio();const p=game.players[game.revealIndex];$("roleName").textContent=p.role.name;$("roleTeam").textContent=(p.role.team==="secret"||p.role.team==="mafia")?tr("secretTeam"):p.role.team==="independent"?(lang==="fa"?"مستقل":"Independent"):tr("citizen");$("roleDesc").textContent=p.role.desc||p.role.description||"";$("roleInfo").classList.remove("hidden");$("revealBtn").classList.add("hidden");$("nextRevealBtn").classList.remove("hidden")}
 function nextReveal(){
- snapshot();game.revealIndex++;
+ unlockNarratorAudio();snapshot();game.revealIndex++;
  if(game.revealIndex<game.players.length){save();showReveal();return}
  const transition=window.MiniMafiaEngine.transitionPhase(game,"night");
  if(!transition.ok){undoStack.pop();game.revealIndex=Math.max(0,game.players.length-1);toast(transition.error);return}
  game=transition.state;log(tr("nightStart"));save();showBoard();renderGame();
 }
 function showBoard(){$("revealPanel").classList.add("hidden");$("boardPanel").classList.remove("hidden");$("resultPanel").classList.add("hidden");renderBoard()}
-let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorGainNode=null,narratorSources=[],narratorNextPlayAt=0,narratorGenerating=false,narratorFallbackSpeaking=false,narratorCacheChecked=false,narratorLoadRequested=false;
+let narratorWorker=null,narratorReady=false,narratorLoading=false,narratorPendingText="",narratorCurrentText="",narratorActiveId=0,narratorAudioContext=null,narratorGainNode=null,narratorSources=[],narratorNextPlayAt=0,narratorGenerating=false,narratorFallbackSpeaking=false,narratorFallbackStarted=false,narratorCacheChecked=false,narratorLoadRequested=false;
 let nightFlowBusy=false,customNightVoiceBusy=false,nightRoleTimerInterval=null;
 function setNarration(text){$("narration").textContent=text}
 function narratorStatus(text,progress=null){
@@ -136,7 +138,7 @@ function narratorStatus(text,progress=null){
  const bar=$("voiceProgress");if(bar){bar.hidden=progress===null;bar.value=progress===null?0:progress}
 }
 function stopNarratorAudio(){
- narratorActiveId++;narratorGenerating=false;narratorFallbackSpeaking=false;
+ narratorActiveId++;narratorGenerating=false;narratorFallbackSpeaking=false;narratorFallbackStarted=false;narratorPendingText="";
  if(narratorWorker)narratorWorker.postMessage({type:"cancel",id:narratorActiveId-1});
  narratorSources.forEach(source=>{try{source.stop()}catch{}});
  if("speechSynthesis"in window)speechSynthesis.cancel();
@@ -154,15 +156,32 @@ function queueNarratorChunk(samples,sampleRate){
  source.start(startAt);narratorNextPlayAt=startAt+buffer.duration+.10;narratorSources.push(source);
  source.onended=()=>{narratorSources=narratorSources.filter(item=>item!==source)};
 }
-function fallbackNarration(text){
- if(!text)return;
- if("speechSynthesis"in window){
-  const utterance=new SpeechSynthesisUtterance(text);utterance.lang=/[\u0600-\u06FF]/.test(text)?"fa-IR":"en-US";utterance.rate=Number($("narratorSpeed")?.value||.94);utterance.volume=Number($("narratorVolume")?.value??.9);
-  const voices=speechSynthesis.getVoices(),preferred=voices.find(voice=>/^fa([_-]|$)/i.test(voice.lang));if(preferred)utterance.voice=preferred;
-  utterance.onstart=()=>{narratorFallbackSpeaking=true};utterance.onend=()=>{narratorFallbackSpeaking=false};utterance.onerror=()=>{narratorFallbackSpeaking=false};
-  speechSynthesis.cancel();narratorFallbackSpeaking=true;speechSynthesis.speak(utterance);
- }else{narratorFallbackSpeaking=false;narratorStatus(lang==="fa"?"پخش صدا در این مرورگر پشتیبانی نمی‌شود.":"Audio playback is not supported in this browser.");}
+function preferredSystemVoice(language){
+ if(!("speechSynthesis"in window))return null;
+ const voices=speechSynthesis.getVoices()||[],pattern=language==="fa"?/^fa([_-]|$)/i:/^en([_-]|$)/i;
+ return voices.find(voice=>pattern.test(voice.lang))||null;
 }
+function fallbackNarration(text,force=false){
+ if(!text||!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window))return false;
+ const isFa=/[\\u0600-\\u06FF]/.test(text),voice=preferredSystemVoice(isFa?"fa":"en");
+ if(isFa&&!voice&&!force)return false;
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang=voice?.lang||(isFa?"fa-IR":"en-US");
+ utterance.rate=Number($("narratorSpeed")?.value||.94);
+ utterance.volume=Number($("narratorVolume")?.value??.9);
+ if(voice)utterance.voice=voice;
+ utterance.onstart=()=>{narratorFallbackStarted=true;narratorFallbackSpeaking=true};
+ utterance.onend=()=>{narratorFallbackStarted=false;narratorFallbackSpeaking=false};
+ utterance.onerror=()=>{narratorFallbackStarted=false;narratorFallbackSpeaking=false;narratorStatus(lang==="fa"?"صدای مرورگر در دسترس نیست؛ متن اعلان نمایش داده می‌شود.":"Browser speech is unavailable; narration text remains visible.")};
+ speechSynthesis.cancel();narratorFallbackStarted=false;narratorFallbackSpeaking=true;
+ try{speechSynthesis.speak(utterance);return true}catch(error){narratorFallbackStarted=false;narratorFallbackSpeaking=false;return false}
+}
+function requestNeuralNarration(text){
+ narratorCurrentText=text;narratorPendingText=text;narratorLoadRequested=true;ensureNarrator();
+ if(narratorWorker&&narratorCacheChecked&&!narratorReady&&!narratorLoading)prepareNarrator();
+ narratorStatus(lang==="fa"?"موتور گفتار فارسی در حال آماده‌سازی است؛ دریافت نخستین مدل حدود ۴۶ مگابایت است.":"Preparing the neural narrator; the first model download is about 46 MB.");
+}
+
 function ensureNarrator(){
  if(narratorWorker)return;
  if(!("Worker"in window)){narratorStatus(lang==="fa"?"مرورگر از موتور گوینده پشتیبانی نمی‌کند.":"This browser does not support the narrator worker.");return}
@@ -173,51 +192,55 @@ function ensureNarrator(){
   if(message.type==="cache_status"){
    narratorCacheChecked=true;
    if(narratorLoadRequested){
-    narratorLoading=true;narratorStatus(message.cached?"مدل ذخیره‌شده در حال بارگذاری است…":"دریافت اولیهٔ مدل گفتار آغاز شد؛ حدود ۴۶ مگابایت.",0);
+    narratorLoading=true;narratorStatus(message.cached?(lang==="fa"?"مدل ذخیره‌شده در حال بارگذاری است…":"Loading the cached voice model…"):(lang==="fa"?"دریافت اولیهٔ مدل گفتار آغاز شد؛ حدود ۴۶ مگابایت.":"Downloading the voice model for the first time; about 46 MB."),0);
     narratorWorker.postMessage({type:"load"});
    }else{
     narratorLoading=false;
-    narratorStatus(message.cached?"مدل گفتار فارسی ذخیره شده است؛ برای فعال‌سازی صدای آفلاین آماده‌سازی را بزن.":"گویندهٔ خودکار مرورگر فعال است؛ برای صدای آفلاین مدل را آماده کن.");
+    narratorStatus(message.cached?(lang==="fa"?"مدل گفتار فارسی ذخیره شده است.":"The Persian voice model is cached."):(lang==="fa"?"گویندهٔ سیستم فعال است؛ در نبود صدای فارسی، مدل گفتار خودکار آماده می‌شود.":"System speech is available; the neural voice will load automatically if no Persian voice exists."));
    }
   }else if(message.type==="status"){
    narratorLoading=true;
    const percent=message.progress==null?null:Math.round(message.progress*100);
-   narratorStatus(message.text.includes("cached")?"در حال بارگذاری مدل ذخیره‌شده…":"در حال دریافت و آماده‌سازی صدای فارسی…",message.progress);
+   narratorStatus(message.text.includes("cached")?(lang==="fa"?"در حال بارگذاری مدل ذخیره‌شده…":"Loading cached voice model…"):(lang==="fa"?"در حال دریافت و آماده‌سازی صدای فارسی…":"Downloading and preparing Persian speech…"),message.progress);
    if(percent!==null)$("voiceStatus").dataset.progress=String(percent);
   }else if(message.type==="ready"){
-   narratorReady=true;narratorLoading=false;narratorStatus("گوینده آماده است؛ پس از دریافت اولیه، مدل‌ها در همین مرورگر ذخیره می‌شوند.",1);
+   narratorReady=true;narratorLoading=false;narratorStatus(lang==="fa"?"گویندهٔ فارسی آماده است.":"Narrator is ready.",1);
    if(narratorPendingText){const text=narratorPendingText;narratorPendingText="";speakNarration(text)}
   }else if(message.type==="chunk"&&message.id===narratorActiveId){
-   queueNarratorChunk(message.audio,message.sampleRate);
+   try{queueNarratorChunk(message.audio,message.sampleRate)}catch(error){narratorGenerating=false;narratorReady=false;narratorStatus(lang==="fa"?"پخش صدای آفلاین ناموفق بود؛ صدای سیستم جایگزین می‌شود.":"Offline audio playback failed; switching to system speech.");fallbackNarration(narratorCurrentText,true)}
   }else if(message.type==="done"&&message.id===narratorActiveId){
-   narratorLoading=false;narratorGenerating=false;narratorStatus("خواندن اعلان تمام شد.",1);
+   narratorLoading=false;narratorGenerating=false;narratorStatus(lang==="fa"?"خواندن اعلان تمام شد.":"Narration finished.",1);
   }else if(message.type==="error"){
-   narratorLoading=false;narratorGenerating=false;narratorStatus("خطای گوینده: "+message.message);
-   const fallbackText=narratorPendingText||narratorCurrentText;
-   narratorPendingText="";fallbackNarration(fallbackText);
+   const fallbackText=narratorPendingText||(narratorGenerating?narratorCurrentText:"");
+   narratorLoading=false;narratorGenerating=false;narratorStatus((lang==="fa"?"خطای گوینده: ":"Narrator error: ")+message.message);
+   narratorPendingText="";narratorReady=false;if(fallbackText)fallbackNarration(fallbackText,true);
   }
  };
- narratorWorker.onerror=()=>{narratorReady=false;narratorLoading=false;narratorGenerating=false;narratorStatus(lang==="fa"?"بارگذاری موتور صدا ناموفق بود؛ صدای جایگزین فعال می‌شود.":"Voice engine failed; browser fallback is active.");fallbackNarration(narratorPendingText||narratorCurrentText);narratorPendingText=""};
+ narratorWorker.onerror=()=>{const fallbackText=narratorPendingText||(narratorGenerating?narratorCurrentText:"");narratorReady=false;narratorLoading=false;narratorGenerating=false;narratorWorker=null;narratorStatus(lang==="fa"?"موتور گفتار بارگذاری نشد؛ از صدای سیستم استفاده می‌شود.":"Voice engine failed; using system speech.");if(fallbackText)fallbackNarration(fallbackText,true);narratorPendingText=""};
  narratorWorker.postMessage({type:"check_cache"});
 }
 function prepareNarrator(){
  narratorLoadRequested=true;ensureNarrator();
  if(!narratorWorker||narratorReady||narratorLoading||!narratorCacheChecked)return;
- narratorLoading=true;narratorStatus("دریافت اولیهٔ مدل گفتار آغاز شد؛ حدود ۴۶ مگابایت.",0);
+ narratorLoading=true;narratorStatus(lang==="fa"?"دریافت اولیهٔ مدل گفتار آغاز شد؛ حدود ۴۶ مگابایت.":"Downloading the voice model for the first time; about 46 MB.",0);
  narratorWorker.postMessage({type:"load"});
 }
 function speakNarration(text=$("narration").textContent){
  const clean=String(text||"").trim();if(!clean)return;
  stopNarratorAudio();narratorCurrentText=clean;narratorPendingText="";
- if(!narratorReady){
-  narratorStatus(lang==="fa"?"گویندهٔ خودکار مرورگر در حال خواندن است؛ برای صدای آفلاین مدل را جداگانه آماده کن.":"Browser narrator is speaking; prepare the offline voice model for the enhanced voice.");
-  fallbackNarration(clean);return;
+ const isFa=/[\\u0600-\\u06FF]/.test(clean);
+ if(narratorReady){
+  try{if(!narratorAudioContext)narratorAudioContext=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});if(narratorAudioContext.state==="suspended")narratorAudioContext.resume().catch(()=>{})}
+  catch(error){narratorStatus(lang==="fa"?"خروجی صوتی این دستگاه در دسترس نیست.":"Audio output is unavailable.");fallbackNarration(clean,true);return}
+  narratorActiveId++;narratorStatus(lang==="fa"?"در حال تولید گفتار فارسی…":"Generating narration…");narratorGenerating=true;
+  narratorWorker.postMessage({type:"speak",id:narratorActiveId,text:clean,voice:$("narratorVoice")?.value||"voa_man",speed:Number($("narratorSpeed")?.value||.94),pitchShift:0,pitchRange:1.05});return;
  }
- try{if(!narratorAudioContext)narratorAudioContext=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});if(narratorAudioContext.state==="suspended")narratorAudioContext.resume().catch(()=>{})}catch{}
- narratorActiveId++;
- narratorStatus("در حال تولید صدا…");narratorGenerating=true;
- narratorWorker.postMessage({type:"speak",id:narratorActiveId,text:clean,voice:$("narratorVoice")?.value||"voa_man",speed:Number($("narratorSpeed")?.value||.94),pitchShift:0,pitchRange:1.05});
+ if(fallbackNarration(clean)){narratorStatus(lang==="fa"?"گویندهٔ سیستم در حال خواندن اعلان است.":"System narrator is speaking.");return}
+ if(isFa&&"Worker"in window){requestNeuralNarration(clean);return}
+ narratorStatus(lang==="fa"?"صدای مناسب در دسترس نیست؛ متن اعلان نمایش داده می‌شود.":"No suitable voice is available; narration text is displayed.");
+ fallbackNarration(clean,true);
 }
+
 function pauseNarratorAudio(){
  if(narratorAudioContext&&narratorAudioContext.state==="running")narratorAudioContext.suspend().catch(()=>{});
  if("speechSynthesis"in window&&speechSynthesis.speaking)speechSynthesis.pause();
@@ -230,17 +253,15 @@ function resumeNarratorAudio(){
 }
 function announce(text){setNarration(text);speakNarration(text)}
 async function announceAndWait(text){
- setNarration(text);speakNarration(text);
- const started=Date.now();let quietSince=0;
- await new Promise(resolve=>{
-  const poll=()=>{
-   const audioBusy=narratorSources.length>0||(narratorAudioContext&&narratorAudioContext.currentTime+0.03<narratorNextPlayAt);
-   const busy=narratorLoading||narratorGenerating||narratorFallbackSpeaking||audioBusy;
-   if(!busy&&Date.now()-started>300){if(!quietSince)quietSince=Date.now();if(Date.now()-quietSince>450)return resolve()}else quietSince=0;
-   if(Date.now()-started>90000)return resolve();
-   setTimeout(poll,120);
-  };poll();
- });
+ const clean=String(text||"").trim();if(!clean)return;setNarration(clean);speakNarration(clean);
+ const started=Date.now(),maxWait=Math.min(75000,Math.max(12000,clean.length*260));let quietSince=0;
+ await new Promise(resolve=>{const poll=()=>{
+  const audioBusy=narratorSources.length>0||(narratorAudioContext&&narratorAudioContext.currentTime+0.03<narratorNextPlayAt);
+  const busy=narratorPendingText===clean||narratorGenerating||narratorFallbackSpeaking||audioBusy;
+  if(narratorFallbackSpeaking&&!narratorFallbackStarted&&Date.now()-started>5000){if("speechSynthesis"in window)speechSynthesis.cancel();narratorFallbackSpeaking=false}
+  if(!busy&&Date.now()-started>250){if(!quietSince)quietSince=Date.now();if(Date.now()-quietSince>350)return resolve()}else quietSince=0;
+  if(Date.now()-started>maxWait){stopNarratorAudio();narratorStatus(lang==="fa"?"پخش اعلان بیش از حد طول کشید؛ جریان بازی ادامه می‌یابد.":"Narration timed out; game flow will continue.");return resolve()}
+  setTimeout(poll,100)};poll()});
 }
 function renderBoard(){
  const isNight=game.phase==="night",isDiscussion=game.phase==="discussion",isDayFlow=["nomination","defense"].includes(game.phase),isLastMove=game.phase==="last_move";
@@ -476,7 +497,7 @@ function eliminate(index,reason,skipSnapshot=false){
    game=transition.state;
    game.players.forEach(p=>{if(p.vote===index)p.vote=null});
    log(player.name+(lang==="fa"?" با رأی خارج شد؛ کارت حرکت آخر در انتظار انتخاب است.":" was voted out; a last-move card is pending."));
-   save();renderBoard();announce(player.name+" با رأی از بازی خارج شد و اکنون کارت حرکت آخر را انتخاب می‌کند.");return;
+   save();renderBoard();announce(lang==="fa"?player.name+" با رأی از بازی خارج شد و اکنون کارت حرکت آخر را انتخاب می‌کند.":player.name+" was voted out and will now choose a last-move card.");return;
   }
  }
  if(player.role.team==="mafia")game.mafiaPreviouslyEliminated=true;
@@ -484,7 +505,7 @@ function eliminate(index,reason,skipSnapshot=false){
  game.players.forEach(p=>{if(p.vote===index)p.vote=null});
  log(player.name+" "+tr("eliminated")+" ("+reason+")");
  const winner=checkWinner();
- if(winner){game.winner=winner;showWinner()}else{save();renderBoard();if(reason!=="night")announce(player.name+" از بازی خارج شد.")}
+ if(winner){game.winner=winner;showWinner()}else{save();renderBoard();if(reason!=="night")announce(lang==="fa"?player.name+" از بازی خارج شد.":player.name+" has been eliminated.")}
 }
 
 function checkWinner(){
@@ -709,12 +730,12 @@ async function maybeStartNightNarration(){
  }
  if(!flow.openingAnnounced){
   flow.openingAnnounced=true;flow.announcedStepId=null;flow.maskState="covered";save();nightFlowBusy=true;renderNightFlowUI();
-  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.");
+  await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند و سکوت را رعایت کنند.":"Night has begun. All players, close your eyes and remain silent.");
   if(stopNightFlowIfPaused())return;
   if(step){
-   await announceAndWait(step.wakeFa);if(stopNightFlowIfPaused())return;
+   await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);if(stopNightFlowIfPaused())return;
    game.nightFlow.announcedStepId=step.id;save();
-  }else{await announceAndWait("هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.");if(stopNightFlowIfPaused())return}
+  }else{await announceAndWait(lang==="fa"?"هیچ نقش فعالی برای اقدام شبانه وجود ندارد. نتیجهٔ شب در حال پردازش است.":"No active role has a night action. The night result is being processed.");if(stopNightFlowIfPaused())return}
   nightFlowBusy=false;renderNightFlowUI();
   if(!step&&game?.phase==="night"&&!game.nightResolved){
    game.nightFlow.finalSleepAnnounced=true;save();
@@ -724,14 +745,14 @@ async function maybeStartNightNarration(){
  }
  if(step&&flow.announcedStepId!==step.id){
   nightFlowBusy=true;renderNightFlowUI();
-  await announceAndWait(step.wakeFa);
+  await announceAndWait(lang==="fa"?step.wakeFa:step.wakeEn);
   if(stopNightFlowIfPaused())return;
   game.nightFlow.announcedStepId=step.id;save();
   nightFlowBusy=false;renderNightFlowUI();
  }
  if(flow.status==="ready_to_resolve"&&!game.nightResolved){
   nightFlowBusy=true;
-  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait("تمام نقش‌ها خوابیدند.");if(stopNightFlowIfPaused())return}
+  if(!flow.finalSleepAnnounced){flow.finalSleepAnnounced=true;save();await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may go to sleep.");if(stopNightFlowIfPaused())return}
   nightFlowBusy=false;
   if(game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
@@ -746,60 +767,57 @@ async function advanceNightFlow(skip){
  const result=window.MiniMafiaNightScheduler.completeStep(game.nightFlow,step.id,data,skip?"skipped":"confirmed");
  if(!result.ok){undoStack.pop();nightFlowBusy=false;renderNightFlowUI();toast(result.error);return}
  game.nightFlow=result.session;game.nightFlow.draft=null;
- game.nightFlow.pendingSleepText=step.sleepFa;
+ game.nightFlow.pendingSleepText=lang==="fa"?step.sleepFa:step.sleepEn;
  if(skip)clearNightStepInputs(step);
  log(lang==="fa"?step.labelFa+(skip?" بدون اقدام رد شد.":" عملیات ثبت شد."):(step.labelEn+(skip?" was skipped.":" action recorded.")));
  save();renderNightFlowUI();
- await announceAndWait(step.sleepFa);
+ await announceAndWait(lang==="fa"?step.sleepFa:step.sleepEn);
  if(stopNightFlowIfPaused())return;
  game.nightFlow.pendingSleepText=null;save();
  const next=activeNightFlowStep();
  if(next){
   game.nightFlow.announcedStepId=null;save();renderNightFlowUI();
-  await announceAndWait(next.wakeFa);
+  await announceAndWait(lang==="fa"?next.wakeFa:next.wakeEn);
   if(stopNightFlowIfPaused())return;
   game.nightFlow.announcedStepId=next.id;save();
   nightFlowBusy=false;renderNightFlowUI();
  }else{
   game.nightFlow.finalSleepAnnounced=true;save();
-  await announceAndWait("تمام نقش‌ها خوابیدند.");
+  await announceAndWait(lang==="fa"?"تمام نقش‌ها خوابیدند.":"All roles may go to sleep.");
   if(stopNightFlowIfPaused())return;
   nightFlowBusy=false;if(game?.phase==="night"&&!game.nightResolved&&game.nightMode!=="semi")resolveNightActions();else renderNightFlowUI();
  }
 }
 async function maybeStartCustomNightNarration(){
  if(customNightVoiceBusy||!game||game.phase!=="night"||game.scenario!=="custom"||game.nightResolved)return;
- const steps=game.customNightActions||[],pending=steps.find(step=>step.status==="pending");
+ const steps=game.customNightActions||[],pending=steps.find(step=>step.status==="pending"),fa=lang==="fa";
+ const sleep=fa?"بخوابد.":"may go to sleep.",wake=fa?"بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.":"wakes. Perform this role's action according to the scenario rules.";
  if(!game.customNightFlow)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(game.customNightFlow.round!==game.round)game.customNightFlow={round:game.round,openingAnnounced:false,announcedActionId:null};
  if(!game.customNightFlow.openingAnnounced){
   game.customNightFlow.openingAnnounced=true;game.customNightFlow.announcedActionId=null;save();customNightVoiceBusy=true;
-  await announceAndWait("شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند. توانایی‌های سناریوی اختصاصی در این نسخه باید توسط گرداننده اجرا شوند.");
-  if(pending)await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
-  game.customNightFlow.announcedActionId=pending?.id||null;save();
-  customNightVoiceBusy=false;return;
+  await announceAndWait(fa?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.":"Night has begun. All players, close your eyes.");
+  if(pending)await announceAndWait(pending.roleName+" "+wake);
+  game.customNightFlow.announcedActionId=pending?.id||null;save();customNightVoiceBusy=false;return;
  }
  if(pending&&game.customNightFlow.announcedActionId!==pending.id){
-  const previous=steps.slice().reverse().find(step=>step.status!=="pending");
-  customNightVoiceBusy=true;
-  if(previous)await announceAndWait(previous.roleName+" بخوابد.");
-  await announceAndWait(pending.roleName+" بیدار شود. عملیات این نقش را طبق قوانین سناریو انجام دهید.");
-  game.customNightFlow.announcedActionId=pending.id;save();
-  customNightVoiceBusy=false;return;
+  const previous=steps.slice().reverse().find(step=>step.status!=="pending");customNightVoiceBusy=true;
+  if(previous)await announceAndWait(previous.roleName+" "+sleep);
+  await announceAndWait(pending.roleName+" "+wake);
+  game.customNightFlow.announcedActionId=pending.id;save();customNightVoiceBusy=false;return;
  }
  if(!pending&&!game.customNightFlow.completedAnnounced){
-  const last=steps.slice().reverse().find(step=>step.status!=="pending");
-  customNightVoiceBusy=true;
-  if(last)await announceAndWait(last.roleName+" بخوابد.");
-  await announceAndWait(steps.length?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"در این سناریو نقش فعالی برای عملیات شبانه تعریف نشده است. گرداننده نتیجهٔ شب را ثبت کند.");
-  game.customNightFlow.completedAnnounced=true;save();
-  customNightVoiceBusy=false;
+  const last=steps.slice().reverse().find(step=>step.status!=="pending");customNightVoiceBusy=true;
+  if(last)await announceAndWait(last.roleName+" "+sleep);
+  await announceAndWait(steps.length?(fa?"تمام نقش‌های شب فراخوانی شدند. گرداننده نتیجهٔ شب را ثبت کند.":"All night roles have been called. The moderator should record the night result."):(fa?"در این سناریو نقش فعالی برای عملیات شبانه تعریف نشده است. گرداننده نتیجهٔ شب را ثبت کند.":"No active night roles are configured. The moderator should record the night result."));
+  game.customNightFlow.completedAnnounced=true;save();customNightVoiceBusy=false;
  }
 }
+
 async function maybeAnnounceZodiacManualNight(){
  if(!game||game.phase!=="night"||game.scenario!=="zodiac"||game.nightMode==="manual"||game.zodiacNightNoticeRound===game.round)return;
  game.zodiacNightNoticeRound=game.round;save();
- await announceAndWait("شب فرا رسیده است. عملیات اختصاصی نقش‌های زودیاک در این نسخه خودکار اجرا نمی‌شود و باید طبق قوانین سناریو توسط گرداننده مدیریت شود.");
+ await announceAndWait(lang==="fa"?"شب فرا رسیده است. همهٔ بازیکنان چشم‌های خود را ببندند.":"Night has begun. All players, close your eyes.");
 }
 function renderNightActions(){
  const alive=game.players.filter(p=>p.alive), dead=game.players.filter(p=>!p.alive);
@@ -1109,9 +1127,9 @@ function changePhase(){
   }
  }
  save();renderBoard();
- if(target==="discussion"&&game.lastNightReport?.round===game.round)announceDaybreakReport().then(()=>announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند."));
- else if(target==="discussion")announce("گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.");
- else if(target==="nomination")announce("مرحلهٔ نامزدگیری آغاز شد. گرداننده نامزدهای خروج را ثبت کند.");
+ if(target==="discussion"&&game.lastNightReport?.round===game.round)announceDaybreakReport().then(()=>announce(lang==="fa"?"گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.":"Day discussion begins. Players may speak in turn."));
+ else if(target==="discussion")announce(lang==="fa"?"گفت‌وگوی روز آغاز شود. بازیکنان به ترتیب صحبت کنند.":"Day discussion begins. Players may speak in turn.");
+ else if(target==="nomination")announce(lang==="fa"?"مرحلهٔ نامزدگیری آغاز شد. گرداننده نامزدهای خروج را ثبت کند.":"The nomination phase has begun. The moderator should select candidates.");
 }
 
 function countVotes(){
@@ -1123,35 +1141,35 @@ function countVotes(){
  const out=$("voteResult");
  if(!tally.ok){out.textContent=lang==="fa"?"یک یا چند رأی نامعتبر است؛ رأی‌ها را بررسی کن.":tally.error;return}
  snapshot();game.voteRecords=Object.fromEntries(voteRecords.filter(v=>v.targetId).map(v=>[v.voterId,v.targetId]));
- if(!tally.totalValidVotes){out.textContent=tr("noVotes");save();announce("هیچ رأی معتبری ثبت نشد.");return}
+ if(!tally.totalValidVotes){out.textContent=tr("noVotes");save();announce(lang==="fa"?"هیچ رأی معتبری ثبت نشد.":"No valid votes were recorded.");return}
  if(tally.leaders.length>1){
   if(game.voteRound!=="revote"){
    game.voteRound="revote";game.revoteCandidates=tally.leaders;game.voteRecords={};log(lang==="fa"?"تساوی در رأی‌گیری؛ رأی‌گیری مجدد میان نامزدهای مساوی.":"Vote tied; a revote will be held among the tied candidates.");
-   save();renderBoard();announce("نتیجهٔ رأی‌گیری مساوی است. رأی‌گیری مجدد میان نامزدهای مساوی آغاز می‌شود.");toast(lang==="fa"?"رأی‌گیری مجدد فقط میان افراد مساوی انجام می‌شود.":"Revote only among tied candidates.");return;
+   save();renderBoard();announce(lang==="fa"?"نتیجهٔ رأی‌گیری مساوی است. رأی‌گیری مجدد میان نامزدهای مساوی آغاز می‌شود.":"The vote is tied. A revote among the tied candidates will begin.");toast(lang==="fa"?"رأی‌گیری مجدد فقط میان افراد مساوی انجام می‌شود.":"Revote only among tied candidates.");return;
   }
   const options=tally.leaders.map(id=>game.players.find(p=>p.id===id)).filter(Boolean);
   out.innerHTML='<p>'+tr("draw")+'</p><label class="field"><span>'+(lang==="fa"?"تصمیم گرداننده در تساوی دوم":"Moderator tie decision")+'</span><select id="tieDecision"><option value="">'+(lang==="fa"?"انتخاب نامزد خروج":"Select candidate to eliminate")+'</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+p.seat+'. '+esc(p.name)+'</option>').join("")+'</select></label><button id="resolveTie" class="btn quiet">'+(lang==="fa"?"ثبت تصمیم گرداننده":"Confirm moderator decision")+'</button>';
-  announce("رأی‌گیری دوباره هم مساوی شد. گرداننده باید نتیجه را تعیین کند.");
+  announce(lang==="fa"?"رأی‌گیری دوباره هم مساوی شد. گرداننده باید نتیجه را تعیین کند.":"The revote is also tied. The moderator must decide the outcome.");
   $("resolveTie").addEventListener("click",()=>{const id=$("tieDecision").value,index=game.players.findIndex(p=>p.id===id);if(index<0){toast(lang==="fa"?"ابتدا نامزد را انتخاب کن.":"Select a candidate first.");return}eliminate(index,"revote-tie")});
   save();return;
  }
  const targetId=tally.leaders[0],target=game.players.find(p=>p.id===targetId);
  if(!target){out.textContent=tr("noVotes");return}
  out.innerHTML=esc(tr("voteWinner")+" "+target.name+" ("+tally.maxVotes+") ")+'<button id="executeVote" class="btn quiet">'+(lang==="fa"?"ثبت خروج":"Confirm elimination")+'</button>';
- announce("بیشترین رأی برای "+target.name+" ثبت شد. گرداننده نتیجه را تأیید کند.");
+ announce(lang==="fa"?"بیشترین رأی برای "+target.name+" ثبت شد. گرداننده نتیجه را تأیید کند.":"The most votes went to "+target.name+". The moderator should confirm the result.");
  $("executeVote").addEventListener("click",()=>{const index=game.players.findIndex(p=>p.id===targetId);eliminate(index,game.voteRound==="revote"?"revote-tie":"vote")});
  save();
 }
 function finishWithoutElimination(){
  if(game.phase!=="voting"||game.dayResultResolved)return;
- snapshot();game.dayResultResolved=true;game.voteRecords={};log(lang==="fa"?"گرداننده روز را بدون حذف پایان داد.":"Moderator ended the day without an elimination.");save();renderBoard();announce("روز بدون حذف پایان یافت.");
+ snapshot();game.dayResultResolved=true;game.voteRecords={};log(lang==="fa"?"گرداننده روز را بدون حذف پایان داد.":"Moderator ended the day without an elimination.");save();renderBoard();announce(lang==="fa"?"روز بدون حذف پایان یافت.":"The day ended without an elimination.");
 }
 function startTimer(){
  if(timer||seconds<=0)return;
  timerRunning=true;timerDeadline=Date.now()+seconds*1000;save();
  timer=setInterval(()=>{
   seconds=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));updateTimer();
-  if(seconds===0){stopTimer();save();announce("زمان به پایان رسید.");}
+  if(seconds===0){stopTimer();save();announce(lang==="fa"?"زمان به پایان رسید.":"Time is up.");}
  },250);
 }
 function stopTimer(){
@@ -1275,17 +1293,17 @@ $("dayActionsPanel").addEventListener("click",e=>{
   const id=$("nominationSelect").value,player=game.players.find(p=>p.id===id&&p.alive);
   if(!player){toast(lang==="fa"?"یک بازیکن زنده انتخاب کن.":"Select a living player.");return}
   if((game.dayCandidates||[]).includes(id)){toast(lang==="fa"?"این بازیکن قبلاً نامزد شده است.":"Player already nominated.");return}
-  snapshot();game.dayCandidates.push(id);log(player.name+(lang==="fa"?" نامزد خروج شد.":" was nominated."));save();renderBoard();announce(player.name+" برای خروج نامزد شد.");
+  snapshot();game.dayCandidates.push(id);log(player.name+(lang==="fa"?" نامزد خروج شد.":" was nominated."));save();renderBoard();announce(lang==="fa"?player.name+" برای خروج نامزد شد.":player.name+" has been nominated for elimination.");
  }
  if(e.target.dataset.removeCandidate){
   const removed=game.players.find(p=>p.id===e.target.dataset.removeCandidate);
   snapshot();game.dayCandidates=game.dayCandidates.filter(id=>id!==e.target.dataset.removeCandidate);save();renderBoard();
-  if(removed)announce("نامزدی "+removed.name+" لغو شد.");
+  if(removed)announce(lang==="fa"?"نامزدی "+removed.name+" لغو شد.":removed.name+" is no longer nominated.");
  }
  if(e.target.id==="finishNomination"){
   snapshot();const transition=window.MiniMafiaEngine.transitionPhase(game,"defense");
   if(!transition.ok){undoStack.pop();toast(transition.error);return}
-  game=transition.state;game.defenseIndex=0;save();renderBoard();announce("مرحلهٔ دفاع آغاز شد. بازیکنان نامزدشده به‌ترتیب دفاع کنند.");
+  game=transition.state;game.defenseIndex=0;save();renderBoard();announce(lang==="fa"?"مرحلهٔ دفاع آغاز شد. بازیکنان نامزدشده به‌ترتیب دفاع کنند.":"The defense phase has begun. Nominated players may defend themselves in turn.");
  }
  if(e.target.id==="nextDefense"){
   snapshot();game.defenseIndex=(game.defenseIndex||0)+1;
@@ -1295,7 +1313,7 @@ $("dayActionsPanel").addEventListener("click",e=>{
    game=transition.state;game.voteRound="initial";game.voteRecords={};log(lang==="fa"?"رأی‌گیری نهایی آغاز شد.":"Final voting started.");
   }
   save();renderBoard();
-  if(game.phase==="voting")announce("مرحلهٔ رأی‌گیری آغاز شد. بازیکنان رأی خود را ثبت کنند.");
+  if(game.phase==="voting")announce(lang==="fa"?"مرحلهٔ رأی‌گیری آغاز شد. بازیکنان رأی خود را ثبت کنند.":"The voting phase has begun. Players should cast their votes.");
  }
 });
 $("speakerPanel").addEventListener("click",e=>{if(e.target.closest("#nextSpeakerBtn"))advanceDiscussionSpeaker()});
@@ -1311,7 +1329,7 @@ $("timerStart").addEventListener("click",startTimer);$("timerReset").addEventLis
 $("undoBtn").addEventListener("click",()=>{if(!undoStack.length){toast(lang==="fa"?"مرحله‌ای برای بازگشت وجود ندارد.":"Nothing to undo.");return}game=JSON.parse(undoStack.pop());save();if(game.phase==="finished")showWinner();else if(game.phase==="reveal")showReveal();else showBoard();renderGame()});
 $("exitBtn").addEventListener("click",resetGame);$("newGame").addEventListener("click",()=>{game=null;stopTimer();clearSavedGame();$("resultPanel").classList.add("hidden");$("gameView").classList.add("hidden");$("setupView").classList.remove("hidden");$("resumeCard").classList.add("hidden")});
 $("resumeSavedGame").addEventListener("click",()=>{
- if(!savedGameCandidate)return;
+ unlockNarratorAudio();if(!savedGameCandidate)return;
  game=savedGameCandidate;undoStack=restoredUndoStack.slice(-40);
  if(restoreTimerSnapshot){
   seconds=restoreTimerSnapshot.running&&Number.isFinite(restoreTimerSnapshot.deadlineAt)

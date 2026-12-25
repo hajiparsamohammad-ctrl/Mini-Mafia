@@ -16,3 +16,22 @@ test("winner announcement names the winning faction and Nostradamus co-winner",(
  assert.match(announcer.formatWinner("mafia","fa",{nostradamusWins:true}),/نوستراداموس/);
  assert.match(announcer.formatWinner("town","en"),/Town team wins/);
 });
+
+
+test("daybreak formatter supports English and omits private events",()=>{
+ const report=announcer.buildNightReport([
+  {type:"eliminated",targetId:"p1"},
+  {type:"bomb_defused",targetId:"p2",public:false},
+  {type:"bomb_exploded",targetId:"p1",public:true}
+ ],[{id:"p1",name:"Alex",alive:false},{id:"p2",name:"Riley",alive:true}],2);
+ const text=announcer.formatDaybreak(report,"en");
+ assert.match(text,/Day has begun/);
+ assert.match(text,/Alex/);
+ assert.match(text,/bomb/i);
+ assert.doesNotMatch(text,/Riley/);
+});
+
+test("daybreak formatter remains valid for an empty report",()=>{
+ const text=announcer.formatDaybreak({round:1,deaths:[],revived:[],silenced:[],bombs:[],savedCount:0,blockedCount:0},"en");
+ assert.match(text,/No player was eliminated tonight/);
+});
