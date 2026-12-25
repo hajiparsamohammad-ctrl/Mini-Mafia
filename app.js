@@ -585,7 +585,9 @@ function nightStepFieldIds(id){
   classic_mafia:["classicMafiaTarget"],classic_doctor:["classicDoctorTarget"],classic_detective:["classicDetectiveTarget"],
   nostradamus_intro:["nostradamusScan1","nostradamusScan2","nostradamusScan3"],
   mafia_team:["matadorTargetId","mafiaMode","mafiaTargetId","guessedRoleId"],
-  doctor_watson:["doctorTargetId"],leon:["leonTargetId"],citizen_kane:["kaneTargetId"],constantine:["constantineTargetId"]
+  doctor_watson:["doctorTargetId"],leon:["leonTargetId"],citizen_kane:["kaneTargetId"],constantine:["constantineTargetId"],
+  zodiac_mafia_team:["zodiacMafiaTargetId","magicianTargetId"],zodiac_independent:["zodiacTargetId"],
+  zodiac_doctor:["zodiacDoctorTargetId"],zodiac_detective:["zodiacDetectiveTargetId"],zodiac_ocean:["zodiacOceanTargetId"]
  })[id]||[];
 }
 function captureNightStepInputs(step){
@@ -827,18 +829,38 @@ function renderNightActions(){
   return;
  }
  if(game.scenario==="zodiac"){
-  const prompts=[
-   ["zodiac_mafia_team","تیم مافیا","اعضای زندهٔ مافیا اقدام گروهی را طبق قوانین سناریو انجام دهند."],
-   ["zodiac_independent","زودیاک","زودیاک اقدام اختصاصی خود را انجام دهد."],
-   ["zodiac_doctor","پزشک","پزشک هدف حفاظت را انتخاب کند."],
-   ["zodiac_detective","کارآگاه","کارآگاه هدف استعلام را انتخاب کند."],
-   ["zodiac_ocean","اوشن","اوشن اقدام آشنایی یا هم‌پیمانی را انجام دهد."]
-  ];
-  const cards=prompts.filter(([id])=>game.nightFlow?.steps.some(step=>step.id===id)).map(([id,title,description])=>
-   '<article class="action-card" data-night-step="'+id+'"><h4>'+title+'</h4><p>'+description+'</p><p class="fineprint">گرداننده اقدام را طبق قوانین سناریو اجرا و سپس تأیید کند.</p></article>'
-  ).join("");
-  $("nightActionsPanel").innerHTML='<div class="night-action-grid">'+(cards||'<p class="fineprint">امشب نقش زنده‌ای با اقدام شبانه در برنامه نیست.</p>')+'</div><div class="action-footer"><p class="fineprint">ترتیب فراخوانی نقش‌ها هدایت می‌شود؛ اثر توانایی‌های زودیاک هنوز توسط موتور بازی اجرا نمی‌شود.</p><button id="resolveNightBtn" class="btn primary">ثبت نتیجه و آغاز صبح</button></div>';
-  renderNightFlowUI();return;
+  const fa=lang==="fa",has=id=>game.nightFlow?.steps.some(step=>step.id===id);
+  const uses=(p,key)=>Number(p?.abilityUses?.[key]||0);
+  let cards="";
+  if(has("zodiac_mafia_team")){
+   const leader=game.players.find(p=>p.alive&&p.role.id==="al_capone");
+   const magician=game.players.find(p=>p.alive&&p.role.id==="magician");
+   cards+='<article class="action-card" data-night-step="zodiac_mafia_team"><h4>تیم مافیا</h4>'+
+    (leader?nightSelect("zodiacMafiaTargetId",fa?"هدف اقدام مافیا":"Mafia target",alive.filter(p=>p.role.team!=="mafia"),true):"")+
+    (magician?nightSelect("magicianTargetId",fa?"هدف شعبده‌باز":"Magician target",alive.filter(p=>p.id!==magician.id),true):"")+
+    '<p class="fineprint">'+(fa?"هدف شعبده‌باز نباید با هدف شب قبل یکسان باشد.":"Magician cannot repeat the previous night's target.")+'</p></article>';
+  }
+  if(has("zodiac_independent")){
+   const odd=game.round%2!==0;
+   cards+='<article class="action-card" data-night-step="zodiac_independent"><h4>زودیاک</h4>'+
+    (odd?'<p class="fineprint">'+(fa?"این شب نوبت اقدام زودیاک نیست.":"Zodiac has no action this night.")+'</p>':nightSelect("zodiacTargetId",fa?"هدف زودیاک":"Zodiac target",alive.filter(p=>p.role.id!=="zodiac"),true))+
+    '</article>';
+  }
+  if(has("zodiac_doctor")){
+   const doctor=game.players.find(p=>p.alive&&p.role.id==="doctor");
+   cards+='<article class="action-card" data-night-step="zodiac_doctor"><h4>پزشک</h4>'+nightSelect("zodiacDoctorTargetId",fa?"هدف حفاظت":"Protect target",alive,true,doctor&&uses(doctor,"self_protect")>0?doctor.id:null)+'</article>';
+  }
+  if(has("zodiac_detective")){
+   const detective=game.players.find(p=>p.alive&&p.role.id==="detective");
+   cards+='<article class="action-card" data-night-step="zodiac_detective"><h4>کارآگاه</h4>'+nightSelect("zodiacDetectiveTargetId",fa?"هدف استعلام":"Investigation target",alive,true,detective?.id)+'</article>';
+  }
+  if(has("zodiac_ocean")){
+   const ocean=game.players.find(p=>p.alive&&p.role.id==="ocean");
+   cards+='<article class="action-card" data-night-step="zodiac_ocean"><h4>اوشن</h4>'+nightSelect("zodiacOceanTargetId",fa?"هدف آشنایی":"Introduction target",alive,true,ocean?.id)+
+    '<p class="fineprint">'+(fa?"اوشن حداکثر دو بار می‌تواند با شهروندان آشنا شود.":"Ocean can introduce up to two Town players.")+'</p></article>';
+  }
+  $("nightActionsPanel").innerHTML='<div class="night-action-grid">'+(cards||'<p class="fineprint">امشب نقش زنده‌ای با اقدام شبانه در برنامه نیست.</p>')+'</div><div class="action-footer"><p class="fineprint">'+(fa?"پس از پایان فراخوانی‌ها، اقدامات توسط موتور سناریو پردازش می‌شوند.":"Actions are resolved by the scenario engine after all role calls.")+'</p><button id="resolveNightBtn" class="btn primary">پردازش اقدامات شب</button></div>';
+  restoreNightFlowInputs();renderNightFlowUI();return;
  }
 
  const godfather=game.players.find(p=>p.alive&&p.role.id==='godfather');
@@ -967,7 +989,40 @@ async function resolveNightActions(){
   if(winner){game.winner=winner;save();showWinner();return}
   save();renderBoard();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
  }
- if(game.scenario==="zodiac"){resolveManualNightOutcome("zodiac");return}
+ if(game.scenario==="zodiac"){
+  const stored=game.nightFlow?.actions||{},read=(step,id)=>stored[step]?.[id]||null;
+  const actions={
+   mafiaTargetId:read("zodiac_mafia_team","zodiacMafiaTargetId"),
+   magicianTargetId:read("zodiac_mafia_team","magicianTargetId"),
+   zodiacTargetId:read("zodiac_independent","zodiacTargetId"),
+   doctorTargetId:read("zodiac_doctor","zodiacDoctorTargetId"),
+   detectiveTargetId:read("zodiac_detective","zodiacDetectiveTargetId"),
+   oceanTargetId:read("zodiac_ocean","zodiacOceanTargetId")
+  };
+  snapshot();
+  const result=window.MiniMafiaEngine.resolveZodiacNight(game.players,actions,{round:game.round,previousMagicianTargetId:game.previousMagicianTargetId});
+  if(!result.ok){undoStack.pop();toast(result.error);return}
+  game.players=result.players;game.previousMagicianTargetId=result.previousMagicianTargetId;
+  game.zodiacDetectiveReport=result.reports.detective||null;
+  game.lastNightReport=buildPublicNightReport(result.events,game.players,game.round);
+  const name=id=>game.players.find(p=>p.id===id)?.name||id;
+  result.events.forEach(ev=>{
+   if(ev.type==="eliminated")log(name(ev.targetId)+" "+(lang==="fa"?"در شب از بازی خارج شد.":"was eliminated at night."));
+   else if(ev.type==="saved")log(name(ev.targetId)+" "+(lang==="fa"?"نجات یافت.":"was saved."));
+   else if(ev.type==="blocked")log(name(ev.targetId)+" "+(lang==="fa"?"مسدود شد.":"was blocked."));
+   else if(ev.type==="immune")log(name(ev.targetId)+" "+(lang==="fa"?"از اثر این اقدام مصون ماند.":"was immune to this action."));
+   else if(ev.type==="allied")log(name(ev.playerId)+" و "+name(ev.targetId)+" با هم آشنا شدند.");
+   else if(ev.type==="ocean_mistake")log(name(ev.playerId)+" به‌دلیل انتخاب بازیکن خارج از شهر از بازی خارج شد.");
+   else if(ev.type==="protector_reversal")log("اثر محافظ فعال شد؛ زودیاک از بازی خارج شد.");
+   else if(ev.type==="invalid")log((lang==="fa"?"اقدام نامعتبر: ":"Invalid action: ")+ev.message);
+  });
+  if(result.reports.detective)log(lang==="fa"?"گزارش محرمانهٔ کارآگاه آماده شد.":"A private Detective report is ready.");
+  const resolved=window.MiniMafiaNightScheduler.markResolved(game.nightFlow);
+  if(resolved.ok)game.nightFlow=resolved.session;
+  game.nightResolved=true;
+  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner();return}
+  save();renderBoard();toast(lang==="fa"?"گزارش صبحگاهی آماده شد.":"Daybreak report is ready.");return;
+ }
  if(game.scenario!=="godfather")return;
  const scan=[value('nostradamusScan1'),value('nostradamusScan2'),value('nostradamusScan3')].filter(Boolean);
  const mode=value('mafiaMode');

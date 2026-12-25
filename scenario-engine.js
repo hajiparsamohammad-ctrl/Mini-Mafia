@@ -426,6 +426,135 @@
 
 
 
+
+  function resolveZodiacNight(players, actions = {}, options = {}) {
+    if (!Array.isArray(players) || !actions || typeof actions !== "object") {
+      return { ok: false, error: "Invalid Zodiac night input." };
+    }
+    const round = Number.isInteger(options.round) && options.round > 0 ? options.round : 1;
+    const next = clonePlayers(players), events = [], reports = {};
+    const byId = id => next.find(player => player.id === id) || null;
+    const role = id => findRole(next, id);
+    const blockedIds = new Set(next.filter(player =>
+      player.alive && Number.isInteger(player.handcuffedUntilRound) &&
+      player.handcuffedUntilRound >= round
+    ).map(player => player.id));
+    const protectedIds = new Set();
+    const eliminate = (target, source) => {
+      target.alive = false;
+      target.eliminatedRound = round;
+      target.eliminationPhase = "night";
+      target.eliminationSource = source;
+      target.vote = null;
+      events.push({ type: "eliminated", targetId: target.id, source });
+    };
+    next.forEach(player => {
+      if (Number.isInteger(player.handcuffedUntilRound) && player.handcuffedUntilRound <= round) {
+        delete player.handcuffedUntilRound;
+      }
+    });
+    blockedIds.forEach(id => events.push({ type: "blocked", targetId: id, source: "last_move" }));
+
+    const magician = role("magician");
+    let previousMagicianTargetId = options.previousMagicianTargetId ?? null;
+    if (magician && !blockedIds.has(magician.id) && actions.magicianTargetId != null) {
+      const target = byId(actions.magicianTargetId);
+      if (!target || !target.alive || target.id === magician.id ||
+          actions.magicianTargetId === previousMagicianTargetId) {
+        events.push({ type: "invalid", message: "Magician must select a different living player from the previous night." });
+      } else {
+        blockedIds.add(target.id);
+        previousMagicianTargetId = target.id;
+        events.push({ type: "blocked", targetId: target.id, source: "magician" });
+      }
+    }
+
+    const doctor = role("doctor");
+    if (doctor && !blockedIds.has(doctor.id) && actions.doctorTargetId != null) {
+      const target = byId(actions.doctorTargetId);
+      if (target && target.alive) {
+        if (target.id === doctor.id && !consume(doctor, "self_protect", 1)) {
+          events.push({ type: "invalid", message: "Doctor's self-protection has already been used." });
+        } else {
+          protectedIds.add(target.id);
+          events.push({ type: "protected", targetId: target.id, source: "doctor" });
+        }
+      } else events.push({ type: "invalid", message: "Doctor target must be alive." });
+    }
+
+    const mafiaLeader = role("al_capone");
+    if (mafiaLeader && mafiaLeader.alive && !blockedIds.has(mafiaLeader.id) && actions.mafiaTargetId != null) {
+      const target = byId(actions.mafiaTargetId);
+      if (!target || !target.alive || target.role.team === "mafia") {
+        events.push({ type: "invalid", message: "Mafia target must be a living non-Mafia player." });
+      } else if (target.role.id === "zodiac") {
+        events.push({ type: "immune", targetId: target.id, source: "mafia" });
+      } else if (protectedIds.has(target.id)) {
+        events.push({ type: "saved", targetId: target.id, source: "doctor" });
+      } else {
+        eliminate(target, "mafia");
+      }
+    }
+
+    const zodiac = role("zodiac");
+    if (zodiac && zodiac.alive && !blockedIds.has(zodiac.id) && actions.zodiacTargetId != null) {
+      if (round % 2 !== 0) {
+        events.push({ type: "unavailable", playerId: zodiac.id, ability: "zodiac_attack" });
+      } else {
+        const target = byId(actions.zodiacTargetId);
+        if (!target || !target.alive || target.id === zodiac.id) {
+          events.push({ type: "invalid", message: "Zodiac must select another living player." });
+        } else if (target.role.id === "protector") {
+          eliminate(zodiac, "zodiac_protector_reversal");
+          events.push({ type: "protector_reversal", targetId: target.id, playerId: zodiac.id });
+        } else if (protectedIds.has(target.id)) {
+          events.push({ type: "saved", targetId: target.id, source: "doctor" });
+        } else {
+          eliminate(target, "zodiac");
+        }
+      }
+    }
+
+    const detective = role("detective");
+    if (detective && detective.alive && !blockedIds.has(detective.id) &&
+        actions.detectiveTargetId != null) {
+      const target = byId(actions.detectiveTargetId);
+      if (!target || !target.alive || target.id === detective.id) {
+        events.push({ type: "invalid", message: "Detective must select another living player." });
+      } else if (!consume(detective, "investigate", 1)) {
+        events.push({ type: "invalid", message: "Detective has no remaining investigation." });
+      } else {
+        reports.detective = {
+          targetId: target.id,
+          isMafia: target.role.team === "mafia" && target.role.id !== "al_capone"
+        };
+      }
+    }
+
+    const ocean = role("ocean");
+    if (ocean && ocean.alive && !blockedIds.has(ocean.id) && actions.oceanTargetId != null) {
+      const target = byId(actions.oceanTargetId);
+      if (!target || !target.alive || target.id === ocean.id) {
+        events.push({ type: "invalid", message: "Ocean must select another living player." });
+      } else if (!consume(ocean, "form_alliance", 2)) {
+        events.push({ type: "invalid", message: "Ocean has no remaining introductions." });
+      } else if (target.role.team !== "town") {
+        eliminate(ocean, "ocean_wrong_alignment");
+        events.push({ type: "ocean_mistake", targetId: target.id, playerId: ocean.id });
+      } else {
+        ocean.alliedPlayerIds = Array.isArray(ocean.alliedPlayerIds) ? ocean.alliedPlayerIds : [];
+        if (!ocean.alliedPlayerIds.includes(target.id)) ocean.alliedPlayerIds.push(target.id);
+        events.push({ type: "allied", playerId: ocean.id, targetId: target.id });
+      }
+    }
+
+    return {
+      ok: true, players: next, events, reports,
+      blockedIds: [...blockedIds], protectedIds: [...protectedIds],
+      previousMagicianTargetId
+    };
+  }
+
   const LAST_MOVE_CARDS = Object.freeze([
     Object.freeze({ id:"identity_disclosure", fa:"افشای هویت", en:"Identity Reveal", faDescription:"نقش بازیکن خارج‌شده برای همه اعلام می‌شود.", enDescription:"Publicly reveal the eliminated player's role.", action:"none" }),
     Object.freeze({ id:"silence_sheep", fa:"سکوت بره‌ها", en:"Silence of the Lambs", faDescription:"دو بازیکن زنده برای روز بعد ساکت می‌شوند و سامانه آن‌ها را از صف نوبت صحبت عبور می‌دهد.", enDescription:"Two living players are silenced for the next day and are automatically skipped in the speaking queue.", action:"two_targets" }),
@@ -850,6 +979,7 @@
     resolveClassicNight,
     resolvePendingKaneExit,
     resolveGodfatherNight,
+    resolveZodiacNight,
     LAST_MOVE_CARDS,
     drawLastMoveCard,
     resolveLastMove,

@@ -807,3 +807,60 @@ test("Matador blocking prevents Leon action without consuming a use", () => {
   assert.equal(result.players.find(p => p.id === "l").abilityUses.leon_shot || 0, 0);
   assert.equal(result.players.find(p => p.id === "g").alive, true);
 });
+
+
+test("Zodiac resolver blocks a role, protects a target and records private investigation", () => {
+  const players = [
+    {id:"ac",alive:true,role:{id:"al_capone",team:"mafia"},abilityUses:{}},
+    {id:"mag",alive:true,role:{id:"magician",team:"mafia"},abilityUses:{}},
+    {id:"z",alive:true,role:{id:"zodiac",team:"independent"},abilityUses:{}},
+    {id:"doc",alive:true,role:{id:"doctor",team:"town",uses:{self_protect:1}},abilityUses:{}},
+    {id:"det",alive:true,role:{id:"detective",team:"town",uses:{investigate:1}},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveZodiacNight(players,{
+    mafiaTargetId:"c",magicianTargetId:"z",doctorTargetId:"c",detectiveTargetId:"ac"
+  },{round:2});
+  assert.equal(result.ok,true);
+  assert.equal(result.players.find(p=>p.id==="c").alive,true);
+  assert.ok(result.events.some(e=>e.type==="blocked"&&e.targetId==="doc"));
+  assert.ok(result.events.some(e=>e.type==="saved"&&e.targetId==="c"));
+  assert.equal(result.reports.detective.isMafia,false);
+});
+
+test("Zodiac is immune to Mafia night action and cannot act on odd rounds", () => {
+  const players=[
+    {id:"ac",alive:true,role:{id:"al_capone",team:"mafia"},abilityUses:{}},
+    {id:"z",alive:true,role:{id:"zodiac",team:"independent"},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveZodiacNight(players,{mafiaTargetId:"z",zodiacTargetId:"c"},{round:1});
+  assert.equal(result.players.find(p=>p.id==="z").alive,true);
+  assert.equal(result.players.find(p=>p.id==="c").alive,true);
+  assert.ok(result.events.some(e=>e.type==="immune"&&e.targetId==="z"));
+  assert.ok(result.events.some(e=>e.type==="unavailable"&&e.playerId==="z"));
+});
+
+test("Zodiac targeting the passive Protector reverses the action", () => {
+  const players=[
+    {id:"z",alive:true,role:{id:"zodiac",team:"independent"},abilityUses:{}},
+    {id:"p",alive:true,role:{id:"protector",team:"town"},abilityUses:{}}
+  ];
+  const result=engine.resolveZodiacNight(players,{zodiacTargetId:"p"},{round:2});
+  assert.equal(result.players.find(p=>p.id==="z").alive,false);
+  assert.equal(result.players.find(p=>p.id==="p").alive,true);
+  assert.ok(result.events.some(e=>e.type==="protector_reversal"));
+});
+
+test("Ocean's two introductions accept Town only and a wrong faction ends Ocean's participation", () => {
+  const players=[
+    {id:"o",alive:true,role:{id:"ocean",team:"town",uses:{form_alliance:2}},abilityUses:{}},
+    {id:"c",alive:true,role:{id:"citizen",team:"town"},abilityUses:{}},
+    {id:"m",alive:true,role:{id:"al_capone",team:"mafia"},abilityUses:{}}
+  ];
+  const first=engine.resolveZodiacNight(players,{oceanTargetId:"c"},{round:1});
+  assert.deepEqual(first.players.find(p=>p.id==="o").alliedPlayerIds,["c"]);
+  const second=engine.resolveZodiacNight(first.players,{oceanTargetId:"m"},{round:2});
+  assert.equal(second.players.find(p=>p.id==="o").alive,false);
+  assert.ok(second.events.some(e=>e.type==="ocean_mistake"));
+});
