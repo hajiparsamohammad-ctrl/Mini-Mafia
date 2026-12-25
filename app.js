@@ -254,7 +254,7 @@ function resumeNarratorAudio(){
 function announce(text){setNarration(text);speakNarration(text)}
 async function announceAndWait(text){
  const clean=String(text||"").trim();if(!clean)return;setNarration(clean);speakNarration(clean);
- const started=Date.now(),maxWait=Math.min(75000,Math.max(12000,clean.length*260));let quietSince=0;
+ const started=Date.now(),maxWait=narratorPendingText===clean?75000:Math.min(75000,Math.max(12000,clean.length*260));let quietSince=0;
  await new Promise(resolve=>{const poll=()=>{
   const audioBusy=narratorSources.length>0||(narratorAudioContext&&narratorAudioContext.currentTime+0.03<narratorNextPlayAt);
   const busy=narratorPendingText===clean||narratorGenerating||narratorFallbackSpeaking||audioBusy;
