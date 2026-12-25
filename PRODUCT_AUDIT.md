@@ -169,3 +169,11 @@ The current implementation is a guided night moderator for Classic and the curre
 - Browser-based UI testing, actual audible TTS testing, mobile-device testing, per-role countdown/timeout policy, and full offline voice-runtime verification remain outstanding.
 
 These changes are on `rebuild/mafia-plus-base`; `main` was not modified.
+
+## Godfather three-player endgame update
+
+- Added an engine-owned final-three resolver for exactly one living Town, one living Mafia, and Nostradamus.
+- Added a moderator-recorded handshake pair, alignment validation, winner/co-winner calculation, event-log entries, and persisted endgame outcome validation.
+- Added unit tests for the three possible handshake pairs, missing alignment, invalid pair, non-matching final-three compositions, and persistence round-trip.
+- Rule source: Gorgine's Godfather/Nostradamus scenario FAQ. Farid's page describes Nostradamus parity differently and WhiteShow does not specify this handshake in its summary; see `docs/GODFATHER_RULES_AUDIT.md`.
+- **Not yet verified:** browser UI, mobile layout, full-game flow, and CI after this change. The full scenario remains PARTIALLY COMPLETE.

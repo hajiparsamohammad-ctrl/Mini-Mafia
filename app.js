@@ -265,6 +265,22 @@ function renderBoard(){
  if(nostradamusPanel)nostradamusPanel.classList.toggle("hidden",!(isNight&&game.nightResolved&&game.scenario==="godfather"&&game.round===1&&game.nostradamusAlignment===null&&game.players.some(p=>p.alive&&p.role.id==="nostradamus")));
  const chaosPanel=$("zodiacChaosPanel");
  if(chaosPanel)chaosPanel.classList.toggle("hidden",!(game.scenario==="zodiac"&&game.players.filter(p=>p.alive).length===3&&game.players.some(p=>p.alive&&p.role.team==="independent")&&game.zodiacChaosChoice===null));
+ const godfatherHandshakePanel=$("godfatherHandshakePanel");
+ if(godfatherHandshakePanel){
+  const endgame=game.scenario==="godfather"?window.MiniMafiaEngine.evaluateGodfatherEndgame(game.players,game.nostradamusAlignment,game.godfatherHandshakePair):{status:"continue"};
+  const waiting=endgame.status==="awaiting_handshake"||endgame.status==="awaiting_alignment";
+  godfatherHandshakePanel.classList.toggle("hidden",!waiting||game.phase==="finished"||isLastMove);
+  if(waiting){
+   const select=$("godfatherHandshakePair"),button=$("resolveGodfatherHandshake"),hint=$("godfatherHandshakeHint");
+   if(select)select.value=game.godfatherHandshakePair||"";
+   const alignmentMissing=endgame.status==="awaiting_alignment";
+   if(select)select.disabled=alignmentMissing;
+   if(button)button.disabled=alignmentMissing;
+   if(hint)hint.textContent=alignmentMissing
+    ?(lang==="fa"?"هم‌پیمانی نوستراداموس در وضعیت ذخیره‌شده ثبت نشده است؛ نتیجه را بدون این اطلاعات نمی‌توان تعیین کرد.":"Nostradamus alignment is missing from the saved game; the finale cannot be resolved safely.")
+    :(lang==="fa"?"اگر شهروند و نوستراداموس دست بدهند، شهروند برنده است. اگر مافیا با هرکدام از آن دو دست بدهد، مافیا برنده می‌شود؛ نوستراداموس فقط در حالت هم‌پیمانی با مافیا و دست دادن با مافیا نیز برنده است.":"Town wins if Town and Nostradamus shake hands. Mafia wins if Mafia shakes hands with either player; Nostradamus co-wins only when aligned with Mafia and shaking hands with Mafia.");
+  }
+ }
  const customWinnerPanel=$("customWinnerPanel");
  if(customWinnerPanel){
   const manualCustom=game.scenario==="custom"&&game.scenarioSnapshot?.winnerRule==="manual";
@@ -476,8 +492,12 @@ function checkWinner(){
   return winner==="town"?tr("citizen"):winner==="mafia"?tr("secretTeam"):winner==="zodiac"?(lang==="fa"?"زودیاک":"Zodiac"):null;
  }
  if(game.scenario==="godfather"&&window.MiniMafiaEngine){
-  const winner=window.MiniMafiaEngine.evaluateGodfatherWinner(game.players,game.nostradamusAlignment);
-  return winner==="town"?tr("citizen"):winner==="mafia"?tr("secretTeam"):null;
+  const outcome=window.MiniMafiaEngine.evaluateGodfatherEndgame(game.players,game.nostradamusAlignment,game.godfatherHandshakePair);
+  if(outcome.status!=="finished")return null;
+  if(outcome.handshakePair){
+   game.godfatherEndgameOutcome={winner:outcome.winner,nostradamusWins:outcome.nostradamusWins,handshakePair:outcome.handshakePair};
+  }
+  return outcome.winner==="town"?tr("citizen"):outcome.winner==="mafia"?tr("secretTeam"):null;
  }
  const alive=game.players.filter(p=>p.alive),secret=alive.filter(p=>p.role.team==="secret").length,town=alive.length-secret;
  if(secret===0)return tr("citizen");if(secret>=town)return tr("secretTeam");return null
@@ -491,6 +511,20 @@ function resolveZodiacChaos(){
  if(!allowed.includes(choice)){toast(lang==="fa"?"انتخاب مرحله پایانی معتبر نیست.":"Invalid final choice.");return}
  snapshot();game.zodiacChaosChoice=choice;log(lang==="fa"?"انتخاب مرحله پایانی ثبت شد.":"Final-stage choice recorded.");
  const winner=checkWinner();if(winner){game.winner=winner;save();showWinner()}else{save();renderBoard()}
+}
+function resolveGodfatherHandshake(){
+ if(game?.scenario!=="godfather"||game.phase==="finished")return;
+ const pair=$("godfatherHandshakePair")?.value||"";
+ const outcome=window.MiniMafiaEngine.evaluateGodfatherEndgame(game.players,game.nostradamusAlignment,pair);
+ if(outcome.status!=="finished"){toast(lang==="fa"?"زوج دست‌دهنده یا هم‌پیمانی نوستراداموس معتبر نیست.":"The handshake pair or Nostradamus alignment is invalid.");return}
+ snapshot();
+ game.godfatherHandshakePair=pair;
+ game.godfatherEndgameOutcome={winner:outcome.winner,nostradamusWins:outcome.nostradamusWins,handshakePair:pair};
+ log(lang==="fa"?"دست دادن پایانی ثبت شد؛ برنده: "+(outcome.winner==="town"?"شهروندان":"مافیا")+".":"Final handshake recorded; winner: "+outcome.winner+".");
+ if(outcome.nostradamusWins)log(lang==="fa"?"نوستراداموس نیز به‌عنوان هم‌پیمان مافیا برنده شد.":"Nostradamus also wins as Mafia's ally.");
+ const winner=checkWinner();
+ if(!winner){toast(lang==="fa"?"نتیجهٔ پایان سه‌نفره تعیین نشد.":"The final-three outcome could not be resolved.");save();renderBoard();return}
+ game.winner=winner;save();showWinner();
 }
 function roleAlive(id){return game.players.some(p=>p.alive&&p.role.id===id)}
 function selectOptions(players,includeDead=false,excludeId=null){return players.filter(p=>(includeDead||p.alive)&&p.id!==excludeId).map(p=>'<option value="'+esc(p.id)+'">'+p.seat+'. '+esc(p.name)+(p.alive?'':' · '+(lang==='fa'?'خارج‌شده':'Out'))+'</option>').join('')}
@@ -1113,6 +1147,7 @@ $("nextPhaseBtn").addEventListener("click",changePhase);$("confirmNight").addEve
 });
 $("nightActionsPanel").addEventListener("change",persistNightFlowDraft);
 $("resolveZodiacChaos").addEventListener("click",resolveZodiacChaos);
+$("resolveGodfatherHandshake")?.addEventListener("click",resolveGodfatherHandshake);
 $("resolveCustomWinner")?.addEventListener("click",()=>{
  if(game?.scenario!=="custom"||game.scenarioSnapshot?.winnerRule!=="manual")return;
  const team=$("customWinnerChoice").value;

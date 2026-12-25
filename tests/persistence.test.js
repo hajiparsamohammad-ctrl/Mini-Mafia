@@ -54,6 +54,35 @@ test("invalid player and timer data are rejected", () => {
   }).ok, false);
 });
 
+test("Godfather handshake outcome is validated and survives an atomic save/restore", () => {
+  const game = sampleGame();
+  game.scenario = "godfather";
+  game.phase = "finished";
+  game.winner = "Mafia";
+  game.players = Array.from({ length: 11 }, (_, i) => ({
+    id: "p" + (i + 1), name: "Player " + (i + 1), seat: i + 1,
+    role: {
+      id: i === 0 ? "citizen" : i === 1 ? "godfather" : i === 2 ? "nostradamus" : "citizen",
+      name: "Role " + (i + 1),
+      team: i === 0 ? "town" : i === 1 ? "mafia" : i === 2 ? "independent" : "town"
+    },
+    alive: i < 3, vote: null, abilityUses: {}
+  }));
+  game.godfatherHandshakePair = "mafia_nostradamus";
+  game.godfatherEndgameOutcome = {
+    winner: "mafia", nostradamusWins: true, handshakePair: "mafia_nostradamus"
+  };
+  assert.equal(persistence.validateGame(game).ok, true);
+  assert.equal(persistence.save({
+    game, undoStack: [], timer: { remainingMs: 0, running: false, deadlineAt: null }
+  }).ok, true);
+  const loaded = persistence.load();
+  assert.equal(loaded.payload.game.godfatherHandshakePair, "mafia_nostradamus");
+  assert.deepEqual(loaded.payload.game.godfatherEndgameOutcome, game.godfatherEndgameOutcome);
+  const invalid = { ...game, godfatherHandshakePair: "unknown" };
+  assert.equal(persistence.validateGame(invalid).ok, false);
+});
+
 test("clear removes both generations of the save slots", () => {
   persistence.save({ game: sampleGame(), undoStack: [], timer: { remainingMs: 300000, running: false, deadlineAt: null } });
   assert.equal(persistence.clear(), true);

@@ -102,3 +102,7 @@ The CI suite validates custom-role and custom-scenario data models, the custom-n
 - Automated test suite: 82 passed, 0 failed, 0 skipped.
 - JavaScript syntax, PWA manifest parsing, and required-file checks passed.
 - Browser, IndexedDB image selection, responsive viewport and real-device QA remain outstanding.
+
+## Godfather three-player handshake
+
+The exact final trio of one Town player, one Mafia player, and Nostradamus now has a dedicated engine-level handshake resolver. The moderator records the observed pair; the engine validates the pair, selects Town or Mafia as winner, and records whether Nostradamus is also a winner. The result is persisted and validated on restore. This is based on the Gorgine Godfather/Nostradamus FAQ and is not asserted as a universal rule across all variants. The full scenario remains in progress; see `docs/GODFATHER_RULES_AUDIT.md`.
