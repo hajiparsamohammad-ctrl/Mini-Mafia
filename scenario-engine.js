@@ -14,7 +14,7 @@
       { id: "saul", name: "ساول گودمن", team: "mafia", abilities: ["recruit_simple_town"], uses: { recruit_simple_town: 1 }, order: 10, description: "پس از خروج یکی از اعضای مافیا، یک‌بار می‌تواند شهروند ساده را به تیم مافیا ملحق کند؛ این انتخاب جایگزین اقدام تیمی همان شب است." },
       { id: "matador", name: "ماتادور", team: "mafia", abilities: ["block"], uses: {}, order: 10, description: "توانایی شبانهٔ یک بازیکن را برای همان شب مسدود می‌کند؛ هدف در دو شب متوالی تکرار نمی‌شود." },
       { id: "doctor_watson", name: "دکتر واتسون", team: "town", abilities: ["protect"], uses: { self_protect: 1 }, order: 20, description: "از یک بازیکن در برابر نتیجهٔ عادی شب محافظت می‌کند؛ نجات خودش محدود است." },
-      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["leon_shot", "leon_vest"], uses: { leon_shot: 2 }, order: 30, description: "توانایی شبانهٔ محدود با دو استفاده در کل بازی و یک محافظت غیرفعال." },
+      { id: "leon", name: "لئون حرفه‌ای", team: "town", abilities: ["moderator_managed"], uses: {}, order: 30, description: "نقش ویژهٔ شهروندان؛ اقدام اختصاصی این نقش در این نسخه به‌صورت دستی توسط گرداننده مدیریت می‌شود." },
       { id: "citizen_kane", name: "همشهری کین", team: "town", abilities: ["investigate_mafia"], uses: { investigate_mafia: 1 }, order: 40, description: "یک‌بار می‌تواند وضعیت یک بازیکن را بررسی کند؛ نتیجه و پیامد افشا طبق قوانین سناریو ثبت می‌شود." },
       { id: "constantine", name: "کنستانتین", team: "town", abilities: ["revive"], uses: { revive: 1 }, order: 50, description: "در شرایط مجاز، یک بازیکن حذف‌شده را یک‌بار به بازی بازمی‌گرداند." },
       { id: "nostradamus", name: "نوستراداموس", team: "independent", abilities: ["intro_scan", "choose_alignment"], uses: { intro_scan: 1 }, order: 0, description: "در شب معارفه اطلاعات محدود دریافت می‌کند و سپس مسیر همراهی خود را انتخاب می‌کند؛ وضعیت مستقل/هم‌پیمان باید در موتور بازی جداگانه نگهداری شود." },
@@ -24,7 +24,6 @@
       { order: 0, id: "nostradamus_intro", label: "نوستراداموس", firstNightOnly: true, roleIds: ["nostradamus"] },
       { order: 10, id: "mafia_team", label: "تیم مافیا", roleIds: ["godfather", "saul", "matador"], note: "انتخاب تیمیِ شات، حس ششم یا خرید ساول در هر شب فقط یکی است." },
       { order: 20, id: "doctor_watson", label: "دکتر واتسون", roleIds: ["doctor_watson"] },
-      { order: 30, id: "leon", label: "لئون حرفه‌ای", roleIds: ["leon"] },
       { order: 40, id: "citizen_kane", label: "همشهری کین", roleIds: ["citizen_kane"] },
       { order: 50, id: "constantine", label: "کنستانتین", roleIds: ["constantine"] }
     ],
@@ -177,6 +176,41 @@
     return null;
   }
 
+  // Gorgine's Godfather/Nostradamus rules define a special three-player
+  // handshake when exactly one Town, one Mafia, and Nostradamus remain.
+  // The moderator records the observed pair; the engine determines the result.
+  function evaluateGodfatherEndgame(players, nostradamusAlignment, handshakePair = null) {
+    if (!Array.isArray(players)) return { status: "invalid", winner: null, error: "Invalid player list." };
+    const alive = players.filter(player => player && player.alive);
+    const counts = countFactions(players);
+    const nostradamus = alive.find(player => player.role && player.role.id === "nostradamus");
+    const isHandshakeFinale = alive.length === 3 && counts.town === 1 &&
+      counts.mafia === 1 && counts.independent === 1 && !!nostradamus;
+    if (isHandshakeFinale) {
+      if (nostradamusAlignment !== "town" && nostradamusAlignment !== "mafia") {
+        return { status: "awaiting_alignment", winner: null, nostradamusWins: false };
+      }
+      if (handshakePair == null) {
+        return { status: "awaiting_handshake", winner: null, nostradamusWins: false };
+      }
+      const validPairs = ["town_nostradamus", "town_mafia", "mafia_nostradamus"];
+      if (!validPairs.includes(handshakePair)) {
+        return { status: "invalid", winner: null, error: "Invalid Godfather handshake pair." };
+      }
+      if (handshakePair === "town_nostradamus") {
+        return { status: "finished", winner: "town", nostradamusWins: false, handshakePair };
+      }
+      return {
+        status: "finished",
+        winner: "mafia",
+        nostradamusWins: handshakePair === "mafia_nostradamus" && nostradamusAlignment === "mafia",
+        handshakePair
+      };
+    }
+    const winner = evaluateGodfatherWinner(players, nostradamusAlignment);
+    return { status: winner ? "finished" : "continue", winner, nostradamusWins: false, handshakePair: null };
+  }
+
 
   function clonePlayers(players) {
     return players.map(player => ({
@@ -267,7 +301,6 @@
     const byId = id => next.find(player => player.id === id) || null;
     const matador = findRole(next, "matador");
     const doctor = findRole(next, "doctor_watson");
-    const leon = findRole(next, "leon");
     const kane = findRole(next, "citizen_kane");
     const constantine = findRole(next, "constantine");
     const godfatherPlayer = findRole(next, "godfather");
@@ -312,40 +345,12 @@
       }
     }
 
-    // Resolve Leon as a real engine action. A Matador block prevents spending a use.
-    if (leon && actions.leonTargetId != null && !blockedIds.has(leon.id)) {
-      const target = byId(actions.leonTargetId);
-      if (!target || !target.alive || target.id === leon.id) {
-        events.push({ type: "invalid", message: "Leon must select another living player." });
-      } else if (consume(leon, "leon_shot", 2)) {
-        if (target.role.team === "mafia") {
-          if (protectedIds.has(target.id)) {
-            events.push({ type: "saved", targetId: target.id, source: "doctor" });
-          } else if (target.role.id === "godfather" && !target.godfatherArmorUsed) {
-            target.godfatherArmorUsed = true;
-            events.push({ type: "armor_saved", targetId: target.id, source: "godfather" });
-          } else {
-            eliminate(target, "leon");
-            events.push({ type: "leon_hit", targetId: target.id });
-          }
-        } else {
-          eliminate(leon, "leon_misfire");
-          events.push({ type: "leon_misfire", targetId: target.id, playerId: leon.id });
-        }
-      } else {
-        events.push({ type: "invalid", message: "Leon has no remaining uses." });
-      }
-    }
-
     const choice = actions.mafiaChoice || null;
     if (choice && choice.mode === "eliminate" && choice.targetId != null && (!godfatherPlayer || !blockedIds.has(godfatherPlayer.id))) {
       const target = byId(choice.targetId);
       if (target && target.alive && target.role.team !== "mafia") {
         if (protectedIds.has(target.id) || target.role.id === "nostradamus") {
           events.push({ type: "saved", targetId: target.id });
-        } else if (target.role.id === "leon" && !target.leonVestUsed) {
-          target.leonVestUsed = true;
-          events.push({ type: "armor_saved", targetId: target.id, source: "leon" });
         } else {
           eliminate(target, "mafia");
         }
@@ -846,6 +851,7 @@
     getNightOrder,
     countFactions,
     evaluateGodfatherWinner,
+    evaluateGodfatherEndgame,
     evaluateZodiacWinner,
     resolveClassicNight,
     resolvePendingKaneExit,

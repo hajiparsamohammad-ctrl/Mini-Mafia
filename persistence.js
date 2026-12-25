@@ -37,6 +37,20 @@
       }
     }
     if (!Number.isInteger(game.round) || game.round < 1) return { ok: false, error: "Round must be a positive integer." };
+    const handshakePairs = ["town_nostradamus", "town_mafia", "mafia_nostradamus"];
+    if (game.godfatherHandshakePair !== undefined &&
+        (game.scenario !== "godfather" || !handshakePairs.includes(game.godfatherHandshakePair))) {
+      return { ok: false, error: "Godfather handshake state is invalid." };
+    }
+    if (game.godfatherEndgameOutcome !== undefined) {
+      const outcome = game.godfatherEndgameOutcome;
+      if (game.scenario !== "godfather" || !outcome || !["town", "mafia"].includes(outcome.winner) ||
+          typeof outcome.nostradamusWins !== "boolean" ||
+          !handshakePairs.includes(outcome.handshakePair) ||
+          outcome.handshakePair !== game.godfatherHandshakePair) {
+        return { ok: false, error: "Godfather endgame outcome is invalid." };
+      }
+    }
     if (game.nightFlow !== undefined) {
       if (!root.MiniMafiaNightScheduler) return { ok: false, error: "Night scheduler is unavailable." };
       const nightValidation = root.MiniMafiaNightScheduler.validateSession(game.nightFlow, game);

@@ -155,14 +155,6 @@
         { sleepFa: "دکتر واتسون بخوابد.", sleepEn: "Doctor Watson may sleep.", actionKey: "doctor_watson" }
       ));
 
-      const leon = active("leon").filter(p => abilityAvailable(p, "leon_shot"));
-      if (leon.length) add(makeStep(
-        "leon", "لئون حرفه‌ای", "Professional Leon", leon.map(p => p.id), ["leon"],
-        "لئون بیدار شود و در صورت تمایل اقدام شبانهٔ خود را ثبت کند.",
-        "Professional Leon wakes and may submit the role action.",
-        { sleepFa: "لئون بخوابد.", sleepEn: "Professional Leon may sleep.", actionKey: "leon" }
-      ));
-
       const kane = active("citizen_kane").filter(p => abilityAvailable(p, "investigate_mafia"));
       if (kane.length) add(makeStep(
         "citizen_kane", "همشهری کین", "Citizen Kane", kane.map(p => p.id), ["citizen_kane"],

@@ -39,7 +39,7 @@ This is an interpretation of the Gorgine scenario page's FAQ and should be check
 | Godfather night choice | Team elimination, Sixth Sense, or Saul recruitment are mutually exclusive | Choice modes exist; additional role interactions require more audit | Existing night tests | PARTIALLY COMPLETE |
 | Matador | Blocks one target; no consecutive repeat | Implemented in night resolver | Existing night tests | PARTIALLY COMPLETE |
 | Doctor Watson | Protect one target; self-save limit | Protection and self-save counter exist | Existing night tests | PARTIALLY COMPLETE |
-| Leon | Two lifetime actions; selecting a non-Mafia player removes Leon; Godfather vest absorbs first Leon hit; Doctor protection cancels target hit; Matador block prevents action | Engine action, lifetime-use counter, Godfather vest state, UI target input, scheduler wake call, and event log are implemented | Engine and scheduler tests added; CI pending | IMPLEMENTED IN ENGINE; browser playthrough pending |
+| Leon | Dedicated role action | Audited base still marks Leon moderator-managed; prior local patch was not present remotely | No remote patch/test evidence | NOT IMPLEMENTED on audited base |
 | Citizen Kane | Positive Mafia report schedules next-day exit if Kane survives | Implemented | Existing Kane tests | PARTIALLY COMPLETE |
 | Constantine | Revive eligible eliminated player once | Implemented with slashed/revealed exclusions | Existing tests | PARTIALLY COMPLETE |
 | Last Move — Identity Disclosure | Reveal exiting player's role | Implemented | Existing tests | PARTIALLY COMPLETE |
@@ -52,20 +52,8 @@ This is an interpretation of the Gorgine scenario page's FAQ and should be check
 | Persistence/Undo | Restore complete game and history | Atomic save and undo snapshots exist; browser lifecycle QA pending | Persistence tests | PARTIALLY COMPLETE |
 | Web/Pass-and-Play | Functional end-to-end flows | Single-device pass-and-play exists; secure multi-device play is not implemented | No browser E2E evidence | PARTIALLY COMPLETE |
 
-## Professional Leon implementation decision
-
-The selected implementation follows the Gorgine Godfather role description: two uses across the game; selecting a non-Mafia player removes Leon; the Godfather vest absorbs the first Leon hit; a Doctor-protected target remains in play; and a Matador block prevents the action. This is a selected published variant, not a claim that every table uses identical rules.
-
 ## Validation boundary
 
 The GitHub workflow runs JavaScript syntax checks, Node tests, manifest parsing, and required-file checks. It does not run browser end-to-end tests or real-device/mobile QA.
 
 Do not mark the Godfather scenario complete based on CI alone. Remaining work includes the full role/card audit, complete night/day integration, end-to-end game simulations, browser/mobile QA, and review of all disputed rule interactions.
-
-## Automated narrator and daybreak report update
-
-The guided night flow calls each scheduled role using the scenario's own wake/sleep text. Browser speech is now used immediately for automatic narration, without forcing a 46 MB offline voice download. The enhanced offline Persian voice remains an explicit preparation option. Browser speech still depends on device voice availability and browser audio permission.
-
-At daybreak, the public report summarizes eliminations, players silenced for the current day, revivals, and recognized public bomb/explosion events. It deliberately does not reveal private investigation results or identify protected targets. Bomb reporting is event-driven: the current Godfather engine emits no bomb event, so the narrator will not invent a bomb or claim one occurred.
-
-Winner narration explicitly names the winning faction and adds Nostradamus as a co-winner when the stored Godfather endgame outcome says so. Browser/mobile QA is still required; these changes do not certify every scenario as complete.
