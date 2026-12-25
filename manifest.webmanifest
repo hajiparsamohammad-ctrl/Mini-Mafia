@@ -1,1 +1,19 @@
-{"name":"Mini Mafia - Class Edition","short_name":"Mini Mafia","lang":"fa","dir":"rtl","start_url":"./","display":"standalone","background_color":"#0b0d13","theme_color":"#0b0d13","description":"بازی آفلاین مافیا برای ۲۴ بازیکن","icons":[]}
+{
+  "name": "Mini Mafia — گرداننده بازی",
+  "short_name": "Mini Mafia",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090b12",
+  "theme_color": "#090b12",
+  "description": "گردانندهٔ آفلاین بازی مافیا برای ۵ تا ۵۹ بازیکن",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
