@@ -823,7 +823,7 @@ test("Zodiac resolver blocks a role, protects a target and records private inves
   },{round:2});
   assert.equal(result.ok,true);
   assert.equal(result.players.find(p=>p.id==="c").alive,true);
-  assert.ok(result.events.some(e=>e.type==="blocked"&&e.targetId==="doc"));
+  assert.ok(result.events.some(e=>e.type==="blocked"&&e.targetId==="z"));
   assert.ok(result.events.some(e=>e.type==="saved"&&e.targetId==="c"));
   assert.equal(result.reports.detective.isMafia,false);
 });
